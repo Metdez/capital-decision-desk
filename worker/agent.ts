@@ -249,7 +249,7 @@ async function brief(req: Request, env: Env): Promise<Response> {
       { role: 'system', content: `${SYSTEM}\nReply with only a JSON object, no prose: {"claims":[{"text":string,"provenance":"PUBLIC"|"DERIVED"|"SIMULATED","citations":[string ids]}]}. ${AUDIENCE[audience]} Each claim is one sentence of at most 30 words. Put citation ids only in the citations array (evidence_id, cite_id, <_ref>:<column> or <_ref>), not in text.` },
       { role: 'user', content: `Building ${id}. Tool results:\n${Object.entries(gathered).map(([k, v]) => `## ${k}\n${v}`).join('\n\n')}` },
     ],
-  }, { timeoutMs: [50_000, 25_000], max_tokens: 2000, json: true })
+  }, { timeoutMs: [38_000, 20_000], max_tokens: 2000, json: true })
   const parsed = parseJson(r.content)?.claims
   const raw: { text?: unknown; provenance?: unknown; citations?: unknown }[] = Array.isArray(parsed) ? parsed : []
 

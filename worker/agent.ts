@@ -288,7 +288,7 @@ async function brief(req: Request, env: Env): Promise<Response> {
   return Response.json({ brief_id, body_md, claims, run_id: run.run_id, model: r.model })
 }
 
-export async function handleAgent(req: Request, env: Env, url: URL): Promise<Response> {
+export async function handleAgent(req: Request, env: Env, url: URL, _ctx?: ExecutionContext): Promise<Response> {
   try {
     if (req.method === 'POST' && url.pathname === '/api/agent/chat') return await chat(req, env)
     if (req.method === 'POST' && url.pathname === '/api/agent/brief') return await brief(req, env)

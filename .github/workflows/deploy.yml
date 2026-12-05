@@ -22,6 +22,8 @@ jobs:
           pip install pypdf
           python3 extract/extract.py
           npx wrangler d1 execute capital-desk --remote --file data/evidence.sql
+      - name: Apply idempotent migrations (0002+)
+        run: for f in migrations/000[2-9]*.sql; do [ -e "$f" ] && npx wrangler d1 execute capital-desk --remote --file "$f"; done
       - name: Typecheck (report only)
         run: npx tsc -b || echo "::warning::tsc failed"
       - run: npx vite build

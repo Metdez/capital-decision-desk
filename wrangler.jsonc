@@ -21,5 +21,6 @@
 		}
 	],
 	"ai": { "binding": "AI", "remote": true },
+	"vectorize": [{ "binding": "MEMORY_INDEX", "index_name": "capital-desk-memory", "remote": true }],
 	"vars": { "MODEL": "xai/grok-4.7", "FALLBACK_MODEL": "@cf/openai/gpt-oss-120b" }
 }

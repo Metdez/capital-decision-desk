@@ -110,7 +110,9 @@ export const rowId = (table: string, pk: string) => `cite-row:${table}:${pk}`
 export function citeTarget(c: Pick<RowCitation, 'table' | 'pk'>): { route: string | null; ids: string[] } {
   const b = c.pk.match(/BPS-\d+[A-Z]?/)?.[0]
   const route = c.table === 'fact' ? '#/' : c.table === 'action_run' ? '#/approvals' : b ? `#/b/${b}` : null
-  return { route, ids: [rowId(c.table, c.pk), ...(b ? [rowId(c.table, b), rowId('building', b)] : [])] }
+  // facts have no row of their own on screen: fall back to the desk's key-number strip
+  const fallback = c.table === 'fact' ? [rowId('fact', '*')] : b ? [rowId(c.table, b), rowId('building', b)] : []
+  return { route, ids: [rowId(c.table, c.pk), ...fallback] }
 }
 
 /** Go to the page the cited row is on, open its section, scroll to it and highlight it briefly. */

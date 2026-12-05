@@ -34,7 +34,6 @@ export default function Desk() {
     <div className="space-y-4">
       <Load q={b}>{(rows) => <Headline rows={rows} conflicts={c.data} />}</Load>
       <Kpis rows={b.data} conflicts={c.data} facts={f.data} msba={msba} />
-      {f.data && f.data.length > 0 && <FactList facts={f.data} />}
       <Card title="All BPS buildings">
         <Load q={b} empty={(d) => d.length === 0}>{(rows) => <BuildingTable rows={rows} msba={msba} />}</Load>
       </Card>
@@ -82,7 +81,7 @@ function Kpis({ rows, conflicts, facts, msba }: { rows?: BuildingRow[]; conflict
   const verdicts = Object.values(msba).flatMap((m) => m.pathways)
   const human = verdicts.filter((p) => p.verdict === 'needs_human').length
   return (
-    <div className="grid grid-cols-2 divide-line rounded-md border border-line bg-white md:grid-cols-5 md:divide-x">
+    <div id={rowId('fact', '*')} className="grid grid-cols-2 divide-line rounded-md border border-line bg-white md:grid-cols-5 md:divide-x">
       <Kpi label="Buildings" p="DERIVED" sub={rows && `${rows.filter((r) => r.featured).length} featured for this exercise`}>{rows && num(rows.length)}</Kpi>
       <Kpi label="FY27 capital plan, counted once" p={dedup?.provenance}
         sub={raw && <>published sum <span className="line-through">{money(raw.value_num)}</span> <Prov p={raw.provenance} />{rawRows && projects && <> · {rawRows.value_num} rows → {projects.value_num} projects</>}</>}>
@@ -96,29 +95,6 @@ function Kpis({ rows, conflicts, facts, msba }: { rows?: BuildingRow[]; conflict
         {verdicts.length ? <span className="text-amber-800">{human}</span> : null}
       </Kpi>
     </div>
-  )
-}
-
-function FactList({ facts }: { facts: Fact[] }) {
-  const fmt = (f: Fact) =>
-    f.value_text ?? (f.value_num == null ? null : /usd|total|budget|cost/i.test(f.fact_id) ? money(f.value_num) : num(f.value_num))
-  return (
-    <details className="rounded-md border border-line bg-white px-3 py-2">
-      <summary className="cursor-pointer text-accent">{facts.length} numbers the desk checked against the sources</summary>
-      <table className="dense mt-2">
-        <thead><tr><th>Number</th><th className="text-right">Value</th><th>Source</th><th>Note</th></tr></thead>
-        <tbody>
-          {facts.map((f) => (
-            <tr key={f.fact_id} id={rowId('fact', f.fact_id)}>
-              <td>{f.label}</td>
-              <td className="whitespace-nowrap text-right font-semibold"><V p={f.provenance}>{fmt(f)}</V></td>
-              <td className="text-[11px] text-muted">{f.source}</td>
-              <td className="text-[11px] text-muted">{f.note}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </details>
   )
 }
 

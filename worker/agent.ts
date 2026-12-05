@@ -15,7 +15,8 @@ type Seen = Map<string, Citation>
 
 const RANK: Record<Provenance, number> = { PUBLIC: 0, DERIVED: 1, SIMULATED: 2 }
 // shortcut: per-table fallback when property_def has no row for a column; property_def wins when loaded.
-const TABLE_PROV: Record<string, Provenance> = { building_system: 'SIMULATED', work_order: 'SIMULATED', cost_option: 'SIMULATED', msba_check: 'DERIVED', action_run: 'DERIVED', conflict_v: 'DERIVED' }
+const TABLE_PROV: Record<string, Provenance> = { building_system: 'SIMULATED', work_order: 'SIMULATED', cost_option: 'SIMULATED', msba_check: 'DERIVED', action_run: 'DERIVED', conflict_v: 'DERIVED',
+  'building.conflict_count': 'DERIVED', 'building.open_work_orders': 'SIMULATED' }
 const MARK = /\[\[([^\][]+)\]\]/g
 const IDK = "I don't know from the loaded data."
 
@@ -47,13 +48,13 @@ function rows(ctx: Ctx, table: string, pk: (r: Row) => string, list: Row[]): Row
     let first: Citation | undefined // first non-id column
     for (const [col, v] of Object.entries(r)) {
       if (v !== null && typeof v === 'object') continue
-      const provenance = ctx.prov.get(`${table}.${col}`) ?? (r.provenance as Provenance | undefined) ?? TABLE_PROV[table] ?? 'PUBLIC'
+      const provenance = ctx.prov.get(`${table}.${col}`) ?? TABLE_PROV[`${table}.${col}`] ?? (r.provenance as Provenance | undefined) ?? TABLE_PROV[table] ?? 'PUBLIC'
       const c: Citation = { type: 'row', table, pk: pk(r), column: col, value: v as string | number | null, provenance }
       ctx.seen.set(`${ref}:${col}`, c)
       if (!col.endsWith('_id')) first ??= c
     }
     // models also cite a whole row by its bare _ref; point that at its most telling column
-    const whole = ctx.seen.get(`${ref}:verdict`) ?? ctx.seen.get(`${ref}:doc_value`) ?? first
+    const whole = ctx.seen.get(`${ref}:verdict`) ?? ctx.seen.get(`${ref}:doc_value`) ?? ctx.seen.get(`${ref}:value_num`) ?? first
     if (whole) ctx.seen.set(ref, whole)
     return { _ref: ref, ...r }
   })
@@ -68,11 +69,52 @@ function docs(ctx: Ctx, list: Row[]): void {
 
 const all = async (env: Env, sql: string, ...args: unknown[]) => (await env.DB.prepare(sql).bind(...args).all<Row>()).results
 
+// Read the same JSON the screens read, so the agent never disagrees with them.
+async function api<T>(ctx: Ctx, path: string): Promise<T | null> {
+  const u = new URL(`https://desk${path}`)
+  const res = await handleApi(new Request(u), ctx.env, u)
+  return res.ok ? ((await res.json()) as T) : null
+}
+
+// Registers an API citation in ctx.seen and returns the id the model must cite.
+async function citer(ctx: Ctx): Promise<(c: Citation) => string> {
+  const docProv = new Map((await all(ctx.env, 'SELECT doc_id, provenance FROM document')).map((r) => [r.doc_id, r.provenance as Provenance]))
+  return (c) => {
+    const key = c.type === 'doc' ? c.evidence_id : `${c.table}:${c.pk}:${c.column}`
+    if (!ctx.seen.has(key)) ctx.seen.set(key, c.type === 'doc' ? { ...c, provenance: docProv.get(c.doc_id) ?? 'PUBLIC' } : c)
+    return key
+  }
+}
+
 const EVIDENCE_SQL = `SELECT f.finding_id, f.kind, f.system, f.install_year, f.condition, f.rating_raw, f.life_remaining_pct, f.deficiency,
   f.repair_cost_usd, f.priority, f.summary, f.provenance, f.status, f.evidence_id, f.doc_id, e.page, e.quote, d.url, d.title AS doc_title, d.doc_date, d.provenance AS doc_provenance
   FROM finding f LEFT JOIN evidence e ON e.evidence_id = f.evidence_id LEFT JOIN document d ON d.doc_id = f.doc_id`
 
 const TOOLS: Record<string, { description: string; params: Record<string, string>; required: string[]; run: (ctx: Ctx, a: Row) => Promise<unknown> }> = {
+  list_featured_buildings: {
+    description: 'Portfolio: the featured buildings (the ones the desk tracks closely) with id, name, number of source conflicts and open work orders.',
+    params: {}, required: [],
+    run: async (ctx) => {
+      const list = (await api<Row[]>(ctx, '/api/buildings')) ?? []
+      return rows(ctx, 'building', (r) => String(r.building_id), list.filter((b) => b.featured === 1)
+        .map(({ building_id, name, neighborhood, conflict_count, open_work_orders }) => ({ building_id, name, neighborhood, conflict_count, open_work_orders })))
+    },
+  },
+  list_conflicts: {
+    description: 'Portfolio: every conflict between sources across all buildings (or one building), each with building name, featured flag and cite ids. Use for "which buildings have conflicting sources".',
+    params: { building_id: 'string' }, required: [],
+    run: async (ctx, a) => {
+      const [list, names, cite] = await Promise.all([api<(Row & { citations: Citation[] })[]>(ctx, '/api/conflicts'), all(ctx.env, 'SELECT building_id, name, featured FROM building'), citer(ctx)])
+      const b = new Map(names.map((r) => [r.building_id, r]))
+      return (list ?? []).filter((c) => !a.building_id || c.building_id === a.building_id)
+        .map(({ citations, ...c }) => ({ ...c, name: b.get(c.building_id)?.name, featured: b.get(c.building_id)?.featured === 1, cite_ids: citations.map(cite) }))
+    },
+  },
+  portfolio_facts: {
+    description: 'Portfolio-wide facts: capital plan totals per fiscal year (raw rows double count, dedup is one row per project), enrollment, critical ratings, MSBA counts. Cite with [[<_ref>]].',
+    params: {}, required: [],
+    run: async (ctx) => rows(ctx, 'fact', (r) => String(r.fact_id), (await api<Row[]>(ctx, '/api/facts')) ?? []),
+  },
   search_buildings: {
     description: 'Find buildings by name, school name, neighborhood or id. Several buildings can share a name (e.g. three "Quincy").',
     params: { query: 'string' }, required: ['query'],
@@ -108,17 +150,9 @@ const TOOLS: Record<string, { description: string; params: Record<string, string
     description: 'Conflicts between sources (document vs systems table, boiler work orders vs FCA, minutes request vs MSBA rules), each with cite ids, plus boiler failure work orders in the last 24 months.',
     params: { building_id: 'string' }, required: ['building_id'],
     run: async (ctx, a) => {
-      // same conflicts and counts the building page shows, so the agent never disagrees with the screen
-      const u = new URL(`https://desk/api/buildings/${encodeURIComponent(String(a.building_id))}`)
-      const res = await handleApi(new Request(u), ctx.env, u)
-      if (!res.ok) return { error: `no building ${a.building_id}` }
-      const d = (await res.json()) as { building: Row; conflicts: (Row & { citations: Citation[] })[]; work_orders: { heating_lockouts_24mo: number } }
-      const docProv = new Map((await all(ctx.env, 'SELECT doc_id, provenance FROM document')).map((r) => [r.doc_id, r.provenance as Provenance]))
-      const cite = (c: Citation): string => {
-        const key = c.type === 'doc' ? c.evidence_id : `${c.table}:${c.pk}:${c.column}`
-        if (!ctx.seen.has(key)) ctx.seen.set(key, c.type === 'doc' ? { ...c, provenance: docProv.get(c.doc_id) ?? 'PUBLIC' } : c)
-        return key
-      }
+      const d = await api<{ building: Row; conflicts: (Row & { citations: Citation[] })[]; work_orders: { heating_lockouts_24mo: number } }>(ctx, `/api/buildings/${encodeURIComponent(String(a.building_id))}`)
+      if (!d) return { error: `no building ${a.building_id}` }
+      const cite = await citer(ctx)
       const id = String(d.building.building_id)
       return {
         conflicts: d.conflicts.map(({ citations, ...c }) => ({ ...c, cite_ids: citations.map(cite) })),
@@ -164,7 +198,7 @@ const TOOLS: Record<string, { description: string; params: Record<string, string
   },
 }
 
-const TOOL_DEFS = Object.entries(TOOLS).map(([name, t]) => ({
+export const TOOL_DEFS = Object.entries(TOOLS).map(([name, t]) => ({
   type: 'function',
   function: {
     name, description: t.description,
@@ -192,7 +226,8 @@ Be brief. Use the tools; never answer from memory. Every number or fact must car
 - a document quote: [[<evidence_id>]]
 - a table value: [[<_ref>:<column>]], using the _ref field of the row a tool returned, e.g. [[building_system:BPS-049/Roof:install_year]], or [[<_ref>]] for a whole row.
 - a value that comes with cite_id / cite_ids: [[<that id>]].
-Only cite ids that tools returned in this conversation. Say PUBLIC / DERIVED / SIMULATED for values; always call simulated data "simulated".
+Only cite ids that tools returned in this conversation.
+For questions about several or all buildings use the list_* / portfolio tools first (list_conflicts, list_featured_buildings, portfolio_facts). Call independent tools together in one step. Say PUBLIC / DERIVED / SIMULATED for values; always call simulated data "simulated".
 When sources disagree, show both sides with their citations. If the tools return nothing relevant, answer exactly: "${IDK}"
 You can only PROPOSE actions (propose_action) for a human to approve; never claim anything is approved, submitted or decided.`
 
@@ -218,12 +253,17 @@ async function chat(req: Request, env: Env): Promise<Response> {
     model = r.model
     if (last || !r.tool_calls.length) { answer = r.content; break }
     messages.push({ role: 'assistant', content: r.content, tool_calls: r.tool_calls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: JSON.stringify(c.args) } })) })
-    for (const c of r.tool_calls) {
-      toolCalls.push({ name: c.name, args: c.args })
-      messages.push({ role: 'tool', tool_call_id: c.id, content: await runTool(ctx, c.name, c.args) })
-    }
+    toolCalls.push(...r.tool_calls.map((c) => ({ name: c.name, args: c.args })))
+    const results = await Promise.all(r.tool_calls.map((c) => runTool(ctx, c.name, c.args)))
+    r.tool_calls.forEach((c, i) => messages.push({ role: 'tool', tool_call_id: c.id, content: results[i] }))
   }
-  const v = validateCitations(answer, ctx.seen)
+  let v = validateCitations(answer, ctx.seen)
+  if (!v.citations.length && ctx.seen.size) {
+    // the tools found citable data but the answer cited none of it: one rewrite before giving up
+    const ids = [...ctx.seen.keys()].slice(0, 200).join(', ')
+    const r = await callLlm(env, 'chat:recite', { messages: [...messages, { role: 'assistant', content: answer }, { role: 'user', content: `Rewrite your answer citing only these ids, as [[id]] right after each fact: ${ids}` }] }, { timeoutMs: [15_000, 12_000], max_tokens: 1200 }).catch(() => null)
+    if (r) { model = r.model; v = validateCitations(r.content, ctx.seen) }
+  }
   const ok = v.citations.length > 0 || ctx.proposed.length > 0
   return Response.json({ answer: ok ? v.text : IDK, citations: ok ? v.citations : [], tool_calls: toolCalls, proposed_run_ids: ctx.proposed, model })
 }

@@ -2,8 +2,16 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('./rules', () => ({ checkMsba: vi.fn() }))
 vi.mock('./actions', () => ({ proposeAction: vi.fn() }))
 vi.mock('./api', () => ({ handleApi: vi.fn() }))
-import { validateCitations } from './agent'
+import { TOOL_DEFS, validateCitations } from './agent'
 import { normalize, parseJson } from './llm'
+
+describe('TOOL_DEFS', () => {
+  it('has portfolio tools that need no building', () => {
+    const names = TOOL_DEFS.map((t) => t.function.name)
+    expect(names).toEqual(expect.arrayContaining(['list_featured_buildings', 'list_conflicts', 'portfolio_facts']))
+    expect(TOOL_DEFS.find((t) => t.function.name === 'list_conflicts')!.function.parameters.required).toEqual([])
+  })
+})
 
 describe('validateCitations', () => {
   const seen = new Map([

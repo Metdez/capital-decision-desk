@@ -75,7 +75,10 @@ export default function CiteDrawer({ c, onClose }: { c: Cite; onClose: () => voi
       hits.forEach((i) => tl.textDivs[i]?.classList.add('mark'))
       setFound(hits.length > 0)
       tl.textDivs[hits[0]]?.scrollIntoView({ block: 'center' })
-    })().catch((e) => !dead && setErr(String((e as Error)?.message ?? e)))
+    })().catch((e) => {
+      delete docs[base] // let the next open retry instead of replaying a failed load
+      if (!dead) setErr(String((e as Error)?.message ?? e))
+    })
     return () => { dead = true }
   }, [base, page, c.page, c.quote])
 

@@ -101,7 +101,7 @@ export function CiteChip({ c }: { c: Citation }) {
 export const rowId = (table: string, pk: string) => `cite-row:${table}:${pk}`
 
 /** Scroll to the cited row and highlight it briefly; no-op when that row is not on screen. */
-function flashRow(c: RowCitation) {
+export function flashRow(c: RowCitation) {
   const el = document.getElementById(rowId(c.table, c.pk))
   if (!el) return
   el.scrollIntoView({ block: 'center', behavior: 'smooth' })

@@ -1,6 +1,7 @@
 // Package C: read API + action endpoints. Hand router, no deps.
 import { checkMsba, isArpBoilerRequest } from './rules'
 import { decideAction, getRun, HttpError, proposeAction, toRun, type ActionRun, type ProposeInput } from './actions'
+import { rememberDecision } from './memory'
 
 type Provenance = 'PUBLIC' | 'DERIVED' | 'SIMULATED'
 type Citation =
@@ -177,7 +178,7 @@ export async function handleApi(req: Request, env: Env, url: URL): Promise<Respo
         if (!(await db.prepare('SELECT 1 FROM actor WHERE actor_id = ?').bind(user).first())) throw new HttpError(403, `unknown user ${user}`)
         if (parts[1] && parts[2] === 'decide') {
           const body = await req.json<{ decision: 'approve' | 'reject'; note?: string }>()
-          return json(await decideAction(db, Number(parts[1]), body?.decision, user, body?.note))
+          return json(await decideAction(db, Number(parts[1]), body?.decision, user, body?.note, (run) => rememberDecision(env, run)))
         }
         if (parts[1]) break
         // Over HTTP the caller is the proposer; only the agent module may propose on someone's behalf.

@@ -102,7 +102,7 @@ export function decisionBlock(run: Pick<ActionRun, 'status' | 'proposed_by' | 'p
   return null
 }
 
-export async function decideAction(db: D1Database, runId: number, decision: 'approve' | 'reject', userId: string, note?: string): Promise<ActionRun> {
+export async function decideAction(db: D1Database, runId: number, decision: 'approve' | 'reject', userId: string, note?: string, onApplied?: (run: ActionRun) => Promise<void>): Promise<ActionRun> {
   if (decision !== 'approve' && decision !== 'reject') throw new HttpError(400, "decision must be 'approve' or 'reject'")
   const r = await db.prepare('SELECT * FROM action_run WHERE run_id = ?').bind(runId).first<Record<string, unknown>>()
   if (!r) throw new HttpError(404, `run ${runId} not found`)
@@ -157,7 +157,9 @@ export async function decideAction(db: D1Database, runId: number, decision: 'app
     }
   }
   await db.batch([...stmts, done('applied')])
-  return getRun(db, runId)
+  const applied = await getRun(db, runId)
+  await onApplied?.(applied) // memory: becomes an org decision memory; never throws
+  return applied
 }
 
 export async function getRun(db: D1Database, runId: number): Promise<ActionRun> {

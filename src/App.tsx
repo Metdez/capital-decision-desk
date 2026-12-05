@@ -59,7 +59,7 @@ export default function App() {
           </header>
 
           {/* key on actor: switching persona refetches everything as that user */}
-          <main key={actor} className={`mx-auto max-w-[1400px] p-4 ${askOpen ? 'mr-[440px]' : ''}`}>
+          <main key={actor} className={`mx-auto max-w-[1400px] p-4 ${askOpen ? 'mr-[max(360px,min(520px,40vw))]' : ''}`}>
             {page === 'b' && buildingId ? <BuildingPage id={buildingId} />
               : page === 'approvals' ? <Approvals />
               : page === 'audit' ? <AuditLog />

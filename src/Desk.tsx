@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api, useApi, type BuildingRow, type Conflict, type Fact, type MsbaCheck, type Provenance } from './api'
-import { Card, Icon, Load, Pill, Prov, V, money, num, rowId, useProv } from './ui'
+import { Card, Icon, Load, Pill, Prov, money, num, rowId, useProv } from './ui'
 
 const kindLabel: Record<string, string> = {
   doc_vs_table: 'consultant report vs systems table',

@@ -1,0 +1,288 @@
+// Import tab: upload a PDF (Grok extracts cited findings for review) or a CSV (mapped, validated, proposed for a second person to approve).
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { ApiError, actorId, api, useApi, type ActionRun, type ImportJob, type ImportJobDetail } from './api'
+import { ActorName, CiteCtx, Cond, ErrorNote, Icon, Load, MetaCtx, Prov, When, money } from './ui'
+
+/** fetch for multipart and DELETE (api() only speaks JSON GET/POST). */
+async function send<T>(method: 'POST' | 'DELETE', path: string, body?: FormData): Promise<T> {
+  const res = await fetch(path, { method, headers: { 'X-Demo-User': actorId() }, body })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new ApiError(res.status, (data as { error?: string }).error || res.statusText)
+  return data as T
+}
+
+const dot: Record<string, string> = {
+  extracting: 'bg-amber-500 animate-pulse', done: 'bg-accent', proposed: 'bg-accent', applied: 'bg-emerald-600', failed: 'bg-red-600', rejected: 'bg-slate-400',
+}
+const statusText: Record<string, string> = {
+  extracting: 'Extracting', done: 'Needs review', proposed: 'Awaiting approval', applied: 'Imported', failed: 'Failed', rejected: 'Rejected',
+}
+const Status = ({ s }: { s: string }) => (
+  <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><span className={`h-2 w-2 rounded-full ${dot[s] ?? 'bg-slate-300'}`} />{statusText[s] ?? s}</span>
+)
+
+/** Re-fetch every 3 s while `on` (a job is still extracting). */
+function usePoll(on: boolean, reload: () => void) {
+  useEffect(() => {
+    if (!on) return
+    const t = setInterval(reload, 3000)
+    return () => clearInterval(t)
+  }, [on, reload])
+}
+
+async function undo(j: ImportJob, after: () => void) {
+  if (!confirm(`Undo the import of “${j.filename}”? This removes its document, findings and staged rows. It cannot be reversed.`)) return
+  try { await send('DELETE', `/api/import/jobs/${encodeURIComponent(j.job_id)}`); after() }
+  catch (e) { alert(`Undo failed: ${(e as Error).message}`) }
+}
+
+export default function Import({ id }: { id?: string }) {
+  return id ? <JobDetail id={id} /> : <ImportHome />
+}
+
+function ImportHome() {
+  const q = useApi<ImportJob[]>('/api/import/jobs')
+  const jobs = q.data ?? []
+  usePoll(jobs.some((j) => j.status === 'extracting'), q.reload)
+  const n = (...s: string[]) => jobs.filter((j) => s.includes(j.status)).length
+  const tiles: [number, string, string][] = [
+    [n('extracting'), 'Processing', dot.extracting],
+    [n('done', 'proposed'), 'Needs review', dot.done],
+    [n('applied'), 'Imported', dot.applied],
+  ]
+  const [file, setFile] = useState<File | null>(null)
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end gap-4">
+        <div className="mr-auto">
+          <h1 className="text-[24px] font-semibold tracking-tight">Import</h1>
+          <p className="text-[12px] text-muted">Bring in a condition report, committee minutes or a CSV. Nothing reaches the desk until a person reviews or approves it.</p>
+        </div>
+        {tiles.map(([c, l, d]) => (
+          <div key={l} className="min-w-[120px] rounded-md border border-line bg-white px-3 py-2">
+            <p className="text-[22px] font-semibold tabular-nums">{q.data ? c : '—'}</p>
+            <p className="flex items-center gap-1.5 text-[12px] text-muted"><span className={`h-2 w-2 rounded-full ${d}`} />{l}</p>
+          </div>
+        ))}
+      </div>
+
+      {file ? <Upload file={file} onCancel={() => setFile(null)} onDone={() => { setFile(null); q.reload() }} /> : <DropZone onFile={setFile} />}
+
+      <section className="rounded-md border border-line bg-white">
+        <header className="border-b border-line px-3 py-2"><h2 className="text-[13px] font-semibold">Imports</h2></header>
+        <div className="p-3">
+          <Load q={q}>
+            {(js) => !js.length ? <p className="text-muted">No imports yet. Drop a PDF or CSV above to start one.</p> : (
+              <table className="dense">
+                <thead><tr><th>File</th><th>Type</th><th>Status</th><th>Result</th><th>Updated</th><th>By</th><th /></tr></thead>
+                <tbody>
+                  {js.map((j) => (
+                    <tr key={j.job_id}>
+                      <td><a className="font-medium text-accent hover:underline" href={`#/import/${encodeURIComponent(j.job_id)}`}>{j.filename}</a> <Prov p={j.provenance} /></td>
+                      <td className="text-muted">{j.kind === 'document' ? 'PDF' : `CSV → ${j.target?.replaceAll('_', ' ') ?? ''}`}</td>
+                      <td><Status s={j.status} /></td>
+                      <td className="text-[12px] text-muted">{j.error ?? statsLine(j)}</td>
+                      <td><When at={j.updated_at} /></td>
+                      <td><ActorName id={j.user_id} /></td>
+                      <td className="text-right">
+                        {j.status !== 'applied' && (
+                          <button onClick={() => undo(j, q.reload)} className="text-[12px] text-red-700 hover:underline">Undo</button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </Load>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+const statsLine = (j: ImportJob) => {
+  const s = j.stats
+  if (!s) return ''
+  return j.kind === 'document'
+    ? [s.pages != null && `${s.pages} pages`, s.findings != null && `${s.findings} findings`, s.dropped ? `${s.dropped} dropped` : null, s.conflicts ? `${s.conflicts} conflicts` : null].filter(Boolean).join(' · ')
+    : [s.valid != null && `${s.valid} valid rows`, s.invalid ? `${s.invalid} with errors` : null].filter(Boolean).join(' · ')
+}
+
+function DropZone({ onFile }: { onFile: (f: File) => void }) {
+  const [over, setOver] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+  return (
+    <div
+      onDragOver={(e) => { e.preventDefault(); setOver(true) }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) onFile(f) }}
+      className={`flex flex-wrap items-center gap-6 rounded-md border-2 border-dashed px-6 py-8 ${over ? 'border-accent bg-blue-50/60' : 'border-line bg-white'}`}
+    >
+      <div className="flex flex-1 flex-col items-center gap-2 text-center">
+        <Icon n="file" className="h-8 w-8 text-muted" />
+        <button onClick={() => input.current?.click()} className="h-8 rounded-full bg-accent px-4 font-medium text-white hover:bg-blue-700">Select a file</button>
+        <p className="text-muted">or drag and drop it here</p>
+        <input ref={input} type="file" accept=".pdf,.csv,application/pdf,text/csv" className="hidden" aria-label="File to import"
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = '' }} />
+      </div>
+      <ul className="list-disc space-y-1 pl-5 text-[12px] text-muted">
+        <li>PDF condition reports or committee minutes, text-based (not scanned)</li>
+        <li>CSV work orders or building systems</li>
+        <li>Up to 20 MB</li>
+      </ul>
+    </div>
+  )
+}
+
+const isPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name)
+const isCsv = (f: File) => f.type === 'text/csv' || /\.csv$/i.test(f.name)
+
+function Upload({ file, onCancel }: { file: File; onCancel: () => void; onDone: () => void }) {
+  const bad = file.size > 20 * 1024 * 1024 ? 'This file is over 20 MB.' : !isPdf(file) && !isCsv(file) ? 'Only PDF or CSV files can be imported.' : null
+  return (
+    <Panel title={file.name} onCancel={onCancel}>
+      {bad ? <p role="alert" className="rounded border border-red-300 bg-red-50 px-2 py-1 text-red-900">{bad}</p>
+        : <p className="text-muted">Preparing…</p>}
+    </Panel>
+  )
+}
+
+function Panel({ title, onCancel, children }: { title: ReactNode; onCancel: () => void; children: ReactNode }) {
+  return (
+    <section className="rounded-md border border-line bg-white">
+      <header className="flex items-center gap-2 border-b border-line px-3 py-2">
+        <Icon n="file" /><h2 className="text-[13px] font-semibold">{title}</h2>
+        <button onClick={onCancel} className="ml-auto text-[12px] text-muted hover:text-ink">Cancel</button>
+      </header>
+      <div className="p-3">{children}</div>
+    </section>
+  )
+}
+
+function JobDetail({ id }: { id: string }) {
+  const q = useApi<ImportJobDetail>(`/api/import/jobs/${encodeURIComponent(id)}`)
+  usePoll(q.data?.job.status === 'extracting', q.reload)
+  return (
+    <div className="space-y-3">
+      <a href="#/import" className="text-[12px] text-accent hover:underline">‹ All imports</a>
+      <Load q={q}>{(d) => <JobBody d={d} reload={q.reload} />}</Load>
+    </div>
+  )
+}
+
+function JobBody({ d, reload }: { d: ImportJobDetail; reload: () => void }) {
+  const { job: j, conflicts, rows } = d
+  const dropped = j.stats?.dropped ?? 0
+  return (
+    <>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h1 className="text-[20px] font-semibold">{j.filename}</h1>
+        <Prov p={j.provenance} />
+        <Status s={j.status} />
+        <span className="text-[12px] text-muted">by <ActorName id={j.user_id} /> · <When at={j.created_at} /></span>
+        {j.status !== 'applied' && (
+          <button onClick={() => undo(j, () => { location.hash = '#/import' })} className="ml-auto text-[12px] text-red-700 hover:underline">Undo this import</button>
+        )}
+      </div>
+      {j.status === 'extracting' && <p className="rounded border border-amber-300 bg-amber-50 px-2 py-1 text-amber-900">Grok is reading the document. This page refreshes every 3 seconds.</p>}
+      {j.error && <p role="alert" className="rounded border border-red-300 bg-red-50 px-2 py-1 text-red-900">{j.error}</p>}
+      {statsLine(j) && <p className="text-[12px] text-muted">{statsLine(j)}</p>}
+      {dropped > 0 && (
+        <p className="rounded border border-amber-300 bg-amber-50 px-2 py-1 text-amber-900">{dropped} item{dropped === 1 ? '' : 's'} dropped: quote not found on the page.</p>
+      )}
+      {conflicts.length > 0 && (
+        <p className="flex items-center gap-2 rounded border border-red-200 bg-red-50/70 px-2 py-1.5">
+          <Icon n="alert" className="h-3.5 w-3.5 text-red-700" />
+          {conflicts.length} new conflict{conflicts.length === 1 ? '' : 's'} with the systems table
+          {(j.building_id ?? conflicts[0]?.building_id) && <a className="text-accent hover:underline" href={`#/b/${j.building_id ?? conflicts[0].building_id}`}>Open {j.building_id ?? conflicts[0].building_id}</a>}
+        </p>
+      )}
+      {j.kind === 'document' ? <Findings d={d} reload={reload} /> : <Rows rows={rows} job={j} />}
+    </>
+  )
+}
+
+function Findings({ d, reload }: { d: ImportJobDetail; reload: () => void }) {
+  const open = useContext(CiteCtx)
+  const [msg, setMsg] = useState<Record<string, ReactNode>>({})
+  if (d.job.status !== 'done') return null
+  if (!d.findings.length) return <p className="text-muted">No findings were extracted from this document.</p>
+  const propose = async (fid: string, ev?: string) => {
+    try {
+      const run = await api<ActionRun>('/api/actions', {
+        action_type: 'AcceptFinding', object_type: 'finding', object_id: fid, params: { finding_id: fid }, evidence_ids: ev ? [ev] : [],
+        rationale: `Reviewed the extracted finding against its quote in ${d.job.filename}.`,
+      })
+      setMsg((m) => ({ ...m, [fid]: <>Proposed as run #{run.run_id}. <a className="text-accent underline" href="#/approvals">Approvals</a></> }))
+      reload()
+    } catch (e) { setMsg((m) => ({ ...m, [fid]: <ErrorNote e={e as Error} /> })) }
+  }
+  return (
+    <table className="dense rounded-md border border-line bg-white">
+      <thead><tr><th>System</th><th>Condition</th><th>Installed</th><th>Repair cost</th><th>Source quote</th><th>Status</th><th /></tr></thead>
+      <tbody>
+        {d.findings.map((f) => {
+          const ev = f.evidence?.type === 'doc' ? f.evidence : null
+          return (
+            <tr key={f.finding_id}>
+              <td className="font-medium">{f.system ?? f.kind}</td>
+              <td><Cond c={f.condition} /></td>
+              <td className="tabular-nums">{f.install_year ?? '—'}</td>
+              <td className="tabular-nums">{money(f.repair_cost_usd) ?? '—'}</td>
+              <td className="max-w-[420px]">
+                {ev ? (
+                  <button onClick={() => open(ev)} className="text-left hover:underline" title="Open the PDF at this quote">
+                    <mark>“{ev.quote}”</mark> <span className="text-[11px] text-accent">p.{ev.page}</span>
+                  </button>
+                ) : <span className="text-muted">{f.summary ?? f.deficiency}</span>}
+              </td>
+              <td className="text-[12px]">{f.status.replace('_', ' ')}</td>
+              <td className="text-right">
+                {msg[f.finding_id] ?? (f.status === 'needs_review' && (
+                  <button onClick={() => propose(f.finding_id, ev?.evidence_id)} className="h-7 whitespace-nowrap rounded border border-accent bg-white px-2 text-accent hover:bg-blue-50">Propose accept</button>
+                ))}
+              </td>
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
+  )
+}
+
+function Rows({ rows, job }: { rows: ImportJobDetail['rows']; job: ImportJob }) {
+  const meta = useContext(MetaCtx)
+  const roles = meta.action_types.find((t) => t.action_type === 'ImportDataset')?.approver_roles ?? 'data_steward,facilities_director'
+  const who = meta.actors.filter((a) => roles.split(',').includes(a.role) && a.actor_id !== job.user_id).map((a) => a.display_name)
+  const parse = (s: string | null) => { try { return s ? JSON.parse(s) : null } catch { return null } }
+  const cols = [...new Set(rows.flatMap((r) => Object.keys(parse(r.data_json) ?? {})))]
+  return (
+    <div className="space-y-2">
+      {job.status === 'proposed' && (
+        <p className="rounded border border-line bg-slate-50 px-2 py-1.5 text-[12px]">
+          Proposed as run #{job.run_id}. {who.length ? `${who.join(' or ')} must approve it` : 'A different data steward or facilities director must approve it'} in{' '}
+          <a className="text-accent underline" href="#/approvals">Approvals</a>. Only valid rows are imported.
+        </p>
+      )}
+      <div className="overflow-auto rounded-md border border-line bg-white">
+        <table className="dense">
+          <thead><tr><th>Row</th>{cols.map((c) => <th key={c}>{c.replaceAll('_', ' ')}</th>)}<th>Errors</th></tr></thead>
+          <tbody>
+            {rows.map((r) => {
+              const data = parse(r.data_json) ?? {}
+              const errs: string[] = parse(r.errors_json) ?? []
+              return (
+                <tr key={r.row_no} className={errs.length ? 'bg-red-50' : ''}>
+                  <td className="tabular-nums text-muted">{r.row_no}</td>
+                  {cols.map((c) => <td key={c}>{String(data[c] ?? '')}</td>)}
+                  <td className="text-[12px] text-red-800">{errs.join('; ')}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}

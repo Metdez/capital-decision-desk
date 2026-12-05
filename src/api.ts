@@ -103,3 +103,15 @@ export function useApi<T>(path: string | null) {
 export function parseClaims(json: string): Claim[] {
   try { const v = JSON.parse(json); return Array.isArray(v) ? v : [] } catch { return [] }
 }
+
+// Import tab (shapes copied from worker/imports.ts)
+export interface ImportColumn { name: string; type: 'text' | 'integer' | 'real' | 'date'; required: boolean; enum?: string[]; label?: string }
+export interface ImportTarget { target: 'work_order' | 'building_system'; label: string; columns: ImportColumn[] }
+export interface ImportJob {
+  job_id: string; kind: 'document' | 'dataset'; user_id: string; filename: string
+  status: 'extracting' | 'done' | 'failed' | 'proposed' | 'applied' | 'rejected'
+  doc_id: S; file_key: S; target: S; run_id: N; building_id: S
+  provenance: Provenance; stats: Record<string, number> | null; error: S; created_at: string; updated_at: string
+}
+export interface ImportRow { row_no: number; data_json: string; errors_json: S }
+export interface ImportJobDetail { job: ImportJob; findings: FindingRow[]; conflicts: Conflict[]; rows: ImportRow[] }

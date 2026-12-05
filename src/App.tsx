@@ -7,6 +7,7 @@ import BuildingPage from './Building'
 import { Approvals, AuditLog } from './Inbox'
 import Ask from './Ask'
 import Memory from './Memory'
+import Import from './Import'
 
 function useHash() {
   const [hash, setHash] = useState(location.hash)
@@ -45,6 +46,7 @@ export default function App() {
               {nav('#/approvals', 'Approvals', page === 'approvals')}
               {nav('#/audit', 'Audit log', page === 'audit')}
               {nav('#/memory', 'Memory', page === 'memory')}
+              {nav('#/import', 'Import', page === 'import')}
             </nav>
             <div className="ml-auto flex items-center gap-2">
               <button onClick={() => setAskOpen((o) => !o)} className="h-7 rounded border border-ai/40 bg-violet-50 px-3 font-medium text-ai hover:bg-violet-100">
@@ -66,6 +68,7 @@ export default function App() {
               : page === 'approvals' ? <Approvals />
               : page === 'audit' ? <AuditLog />
               : page === 'memory' ? <Memory focus={id && decodeURIComponent(id)} />
+              : page === 'import' ? <Import key={id ?? ''} id={id && decodeURIComponent(id)} />
               : <Desk />}
           </main>
 

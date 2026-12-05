@@ -56,8 +56,8 @@ export async function callLlm(env: Env, purpose: string, input: { messages: Msg[
   for (const [i, model] of ([env.MODEL, env.FALLBACK_MODEL] as string[]).entries()) {
     const t0 = Date.now()
     let out: LlmOut | null = null
-    // gpt-oss always reasons; low effort keeps it inside the timeout. Grok rejects reasoning_effort, so only the fallback gets it.
-    const body = { ...input, max_tokens: opts.max_tokens, ...(model === env.FALLBACK_MODEL ? { reasoning_effort: 'low' } : {}) }
+    // low reasoning effort keeps both models inside the timeout
+    const body = { ...input, max_tokens: opts.max_tokens, reasoning_effort: 'low' }
     try {
       out = normalize(await withTimeout((signal) => env.AI.run(model as never, body as never, { signal }), opts.timeoutMs[i]))
       if (!out.content && !out.tool_calls.length) throw new Error(`empty response from ${model}`)

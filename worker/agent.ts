@@ -4,7 +4,7 @@ import { proposeAction } from './actions'
 
 type Provenance = 'PUBLIC' | 'DERIVED' | 'SIMULATED'
 type Citation =
-  | { type: 'doc'; evidence_id: string; doc_id: string; page: number; quote: string; url: string }
+  | { type: 'doc'; evidence_id: string; doc_id: string; page: number; quote: string; url: string; provenance?: Provenance }
   | { type: 'row'; table: string; pk: string; column: string; value: string | number | null; provenance: Provenance }
 type Row = Record<string, unknown>
 interface Claim { text: string; provenance: Provenance; citations: Citation[] }
@@ -31,7 +31,7 @@ export function validateCitations(text: string, seen: Seen): { text: string; cit
   })
   if (dropped.length) out += `\n\n_Removed ${dropped.length} citation(s) the tools did not return in this conversation: ${dropped.join(', ')}._`
   const list = [...citations.values()]
-  if (list.some((c) => c.type === 'row' && c.provenance === 'SIMULATED') && !/simulat/i.test(text))
+  if (list.some((c) => c.provenance === 'SIMULATED') && !/simulat/i.test(text))
     out += '\n\n_Note: some cited values are SIMULATED demo data, not real BPS records._'
   return { text: out, citations: list, dropped }
 }
@@ -43,16 +43,17 @@ interface Ctx { env: Env; seen: Seen; prov: Map<string, Provenance>; user: strin
 function rows(ctx: Ctx, table: string, pk: (r: Row) => string, list: Row[]): Row[] {
   return list.map((r) => {
     const ref = `${table}:${pk(r)}`
-    let first: Citation | undefined
+    let first: Citation | undefined // first non-id column
     for (const [col, v] of Object.entries(r)) {
       if (v !== null && typeof v === 'object') continue
       const provenance = ctx.prov.get(`${table}.${col}`) ?? (r.provenance as Provenance | undefined) ?? TABLE_PROV[table] ?? 'PUBLIC'
       const c: Citation = { type: 'row', table, pk: pk(r), column: col, value: v as string | number | null, provenance }
       ctx.seen.set(`${ref}:${col}`, c)
-      first ??= c
+      if (!col.endsWith('_id')) first ??= c
     }
-    // models also cite a whole row by its bare _ref; point that at its verdict (msba) or first column
-    if (first) ctx.seen.set(ref, ctx.seen.get(`${ref}:verdict`) ?? first)
+    // models also cite a whole row by its bare _ref; point that at its most telling column
+    const whole = ctx.seen.get(`${ref}:verdict`) ?? ctx.seen.get(`${ref}:doc_value`) ?? first
+    if (whole) ctx.seen.set(ref, whole)
     return { _ref: ref, ...r }
   })
 }
@@ -60,14 +61,14 @@ function rows(ctx: Ctx, table: string, pk: (r: Row) => string, list: Row[]): Row
 function docs(ctx: Ctx, list: Row[]): void {
   for (const r of list) {
     if (!r.evidence_id || r.quote == null) continue
-    ctx.seen.set(String(r.evidence_id), { type: 'doc', evidence_id: String(r.evidence_id), doc_id: String(r.doc_id), page: Number(r.page), quote: String(r.quote), url: String(r.url ?? '') })
+    ctx.seen.set(String(r.evidence_id), { type: 'doc', evidence_id: String(r.evidence_id), doc_id: String(r.doc_id), page: Number(r.page), quote: String(r.quote), url: String(r.url ?? ''), provenance: (r.doc_provenance as Provenance | undefined) ?? 'PUBLIC' })
   }
 }
 
 const all = async (env: Env, sql: string, ...args: unknown[]) => (await env.DB.prepare(sql).bind(...args).all<Row>()).results
 
 const EVIDENCE_SQL = `SELECT f.finding_id, f.kind, f.system, f.install_year, f.condition, f.rating_raw, f.life_remaining_pct, f.deficiency,
-  f.repair_cost_usd, f.priority, f.summary, f.provenance, f.status, f.evidence_id, f.doc_id, e.page, e.quote, d.url, d.title AS doc_title, d.doc_date
+  f.repair_cost_usd, f.priority, f.summary, f.provenance, f.status, f.evidence_id, f.doc_id, e.page, e.quote, d.url, d.title AS doc_title, d.doc_date, d.provenance AS doc_provenance
   FROM finding f LEFT JOIN evidence e ON e.evidence_id = f.evidence_id LEFT JOIN document d ON d.doc_id = f.doc_id`
 
 const LOCKOUT_SQL = `SELECT count(*) AS n FROM work_order WHERE building_id = ? AND opened >= date('now','-24 months')
@@ -111,7 +112,7 @@ const TOOLS: Record<string, { description: string; params: Record<string, string
     params: { building_id: 'string' }, required: ['building_id'],
     run: async (ctx, a) => {
       const id = String(a.building_id)
-      const list = await all(ctx.env, `SELECT c.*, e.page, e.quote, d.doc_id, d.url FROM conflict_v c LEFT JOIN evidence e ON e.evidence_id = c.evidence_id
+      const list = await all(ctx.env, `SELECT c.*, e.page, e.quote, d.doc_id, d.url, d.provenance AS doc_provenance FROM conflict_v c LEFT JOIN evidence e ON e.evidence_id = c.evidence_id
         LEFT JOIN document d ON d.doc_id = (SELECT doc_id FROM finding WHERE finding_id = c.finding_id) WHERE c.building_id = ?`, id)
       docs(ctx, list)
       const [lock] = await all(ctx.env, LOCKOUT_SQL, id)
@@ -240,7 +241,7 @@ async function brief(req: Request, env: Env): Promise<Response> {
       { role: 'system', content: `${SYSTEM}\nReply with only a JSON object, no prose: {"claims":[{"text":string,"provenance":"PUBLIC"|"DERIVED"|"SIMULATED","citations":[string ids]}]}. ${AUDIENCE[audience]} Each claim is one sentence of at most 30 words. Put citation ids only in the citations array (evidence_id, <_ref>:<column> or <_ref>), not in text.` },
       { role: 'user', content: `Building ${id}. Tool results:\n${Object.entries(gathered).map(([k, v]) => `## ${k}\n${v}`).join('\n\n')}` },
     ],
-  }, { timeoutMs: [35_000, 25_000], max_tokens: 2000, json: true })
+  }, { timeoutMs: [50_000, 25_000], max_tokens: 2000, json: true })
   const parsed = parseJson(r.content)?.claims
   const raw: { text?: unknown; provenance?: unknown; citations?: unknown }[] = Array.isArray(parsed) ? parsed : []
 
@@ -253,7 +254,7 @@ async function brief(req: Request, env: Env): Promise<Response> {
     if (!cites.length || typeof c.text !== 'string') continue // uncited claim: drop
     // claim provenance is at least as weak as its weakest source
     let prov: Provenance = c.provenance === 'DERIVED' || c.provenance === 'SIMULATED' ? c.provenance : 'PUBLIC'
-    for (const x of cites) if (x.type === 'row' && RANK[x.provenance] > RANK[prov]) prov = x.provenance
+    for (const x of cites) if (x.provenance && RANK[x.provenance] > RANK[prov]) prov = x.provenance
     claims.push({ text: c.text, provenance: prov, citations: cites })
   }
   if (!claims.length) return Response.json({ error: IDK, model: r.model }, { status: 422 })

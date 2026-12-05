@@ -23,6 +23,11 @@ describe('validateCitations', () => {
     expect(validateCitations('Table says 2016 [[building_system:BPS-049/Roof:install_year]].', seen).text).toContain('SIMULATED demo data')
   })
 
+  it('flags simulated documents too', () => {
+    const sim = new Map([['ev1', { type: 'doc' as const, evidence_id: 'ev1', doc_id: 'd', page: 1, quote: 'q', url: '', provenance: 'SIMULATED' as const }]])
+    expect(validateCitations('Roof leaks [[ev1]].', sim).text).toContain('SIMULATED demo data')
+  })
+
   it('returns no citations when nothing matches', () => {
     expect(validateCitations('No markers here.', seen).citations).toEqual([])
   })

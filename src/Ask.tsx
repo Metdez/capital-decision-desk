@@ -7,7 +7,8 @@ type MemoryHit = { memory_id: string; text: string; kind: string; provenance: Pr
 type Reply = ChatReply & { thread_id?: string; memories_used?: MemoryHit[] }
 type Msg = { role: 'user'; content: string } | { role: 'assistant'; content: string; reply?: Reply; error?: Error; secs?: number }
 type ThreadRow = { thread_id: string; title: string | null; building_id: string | null; updated_at: string }
-type MessageRow = { role: 'user' | 'assistant'; content: string; citations_json: string | null; tool_calls_json: string | null; model: string | null }
+// M's route returns citations/tool_calls parsed; the raw *_json columns are the fallback
+type MessageRow = { role: 'user' | 'assistant'; content: string; citations?: Citation[]; tool_calls?: ChatReply['tool_calls']; citations_json?: string | null; tool_calls_json?: string | null; model: string | null }
 
 const parse = <T,>(s: string | null, d: T): T => { try { return s ? JSON.parse(s) ?? d : d } catch { return d } }
 
@@ -73,7 +74,7 @@ export default function Ask({ buildingId, onClose }: { buildingId?: string; onCl
       const d = await api<{ messages: MessageRow[] }>(`/api/threads/${encodeURIComponent(id)}`)
       setMsgs(d.messages.map((m): Msg => m.role === 'user' ? { role: 'user', content: m.content } : {
         role: 'assistant', content: m.content,
-        reply: { answer: m.content, citations: parse(m.citations_json, []), tool_calls: parse(m.tool_calls_json, []), proposed_run_ids: [], model: m.model ?? '' },
+        reply: { answer: m.content, citations: m.citations ?? parse(m.citations_json ?? null, []), tool_calls: m.tool_calls ?? parse(m.tool_calls_json ?? null, []), proposed_run_ids: [], model: m.model ?? '' },
       }))
       setThreadId(id)
     } catch (e) { setLoadErr(e as Error) }

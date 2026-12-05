@@ -22,7 +22,8 @@ const ROOF_MAX_YEAR = 2006, WINDOWS_MAX_YEAR = 1996, MIN_COST = 250_000
 
 const C = {
   arpScope: { doc_id: 'guide-roundtable', page: 11, label: 'MSBA 2025 SOI roundtable, slide 11: ARP scope = windows, roof, heat pump conversion' },
-  arpAges: { doc_id: 'guide-roundtable', page: 12, label: 'MSBA 2025 SOI roundtable, slide 12: roof installed ≤2006, windows ≤1996, cost > $250,000' },
+  arpAges: { doc_id: 'guide-roundtable', page: 11, label: 'MSBA 2025 SOI roundtable, slide 11: roof installed ≤2006, windows ≤1996' },
+  arpCost: { doc_id: 'guide-roundtable', page: 12, label: 'MSBA 2025 SOI roundtable, slide 12: total project cost > $250,000' },
   minBudget: { doc_id: 'reg-963cmr2', page: 8, label: '963 CMR 2.03(2): budgets under $250,000 not eligible' },
   overcrowd: { doc_id: 'reg-963cmr2', page: 54, label: '963 CMR 2.15(5): ARP district certifies school is not overcrowded' },
   consolidation: { doc_id: 'reg-963cmr2', page: 54, label: '963 CMR 2.15(4)(e): school not being considered for consolidation' },
@@ -73,7 +74,7 @@ export function evaluateMsba(i: MsbaInput): MsbaCheck {
   const arpCost = (roof?.replacement_cost_usd ?? 0) + (windows?.replacement_cost_usd ?? 0)
   const arp: MsbaRule[] = [
     scope, age,
-    { rule: 'Total project cost > $250,000', passed: arpCost > MIN_COST, cite: C.arpAges, detail: `Roof + windows replacement estimate ${usd(arpCost)} (SIMULATED)` },
+    { rule: 'Total project cost > $250,000', passed: arpCost > MIN_COST, cite: C.arpCost, detail: `Roof + windows replacement estimate ${usd(arpCost)} (SIMULATED)` },
     { rule: 'School is not overcrowded', passed: util == null ? null : util <= 1, cite: C.overcrowd, detail: utilTxt || 'Enrollment or design capacity missing' },
     consolidationRule(i.building_status_sim, utilTxt),
     { rule: 'Not caused by lack of routine maintenance', passed: null, cite: C.maintenance, detail: 'District must certify; work-order history is evidence, not proof. Human judgement.' },

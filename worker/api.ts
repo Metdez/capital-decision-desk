@@ -54,7 +54,7 @@ async function conflicts(db: D1Database, buildingId?: string): Promise<Conflict[
   // Minutes ask for a program the MSBA rules exclude.
   const rule = await db.prepare(`SELECT ${EV_COLS} FROM evidence e LEFT JOIN document d ON d.doc_id = e.doc_id WHERE e.doc_id = 'guide-roundtable' AND e.page = 11 LIMIT 1`).first<Row>()
   for (const r of await all(db, `SELECT x.building_id, x.summary, ${EV_COLS} FROM finding x ${EV_JOIN} WHERE x.kind = 'minutes_request' AND x.summary IS NOT NULL ${buildingId ? 'AND x.building_id = ?' : ''}`, ...b)) {
-    if (!isArpBoilerRequest(r.summary as string)) continue
+    if (!isArpBoilerRequest(`${r.summary} ${r.quote ?? ''}`)) continue
     const cites = [docCite(r), rule && docCite(rule)].filter((c): c is Citation => !!c)
     out.push({
       building_id: r.building_id as string, system: BOILER, field: 'msba_program', doc_value: 'Accelerated Repair (requested in minutes)', table_value: 'ARP scope since 2023: roof, windows/doors, heat pump',

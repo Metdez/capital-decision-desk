@@ -118,7 +118,7 @@ export async function checkMsba(db: D1Database, buildingId: string): Promise<Msb
     db.prepare('SELECT enrollment_sy2026, design_capacity_sim, building_status_sim FROM building WHERE building_id = ?').bind(buildingId),
     db.prepare('SELECT system, install_year, condition, replacement_cost_usd FROM building_system WHERE building_id = ?').bind(buildingId),
     db.prepare('SELECT system, field, doc_value, table_value FROM conflict_v WHERE building_id = ?').bind(buildingId),
-    db.prepare("SELECT summary FROM finding WHERE building_id = ? AND kind = 'minutes_request' AND summary IS NOT NULL").bind(buildingId),
+    db.prepare("SELECT COALESCE(f.summary, '') || ' ' || COALESCE(e.quote, '') AS summary FROM finding f LEFT JOIN evidence e ON e.evidence_id = f.evidence_id WHERE f.building_id = ? AND f.kind = 'minutes_request'").bind(buildingId),
     db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(total_budget_usd), 0) AS usd FROM capital_project WHERE building_id = ? AND fiscal_year = 2027').bind(buildingId),
   ])
   const row = (b.results[0] ?? {}) as Record<string, number | string | null>

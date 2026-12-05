@@ -16,7 +16,7 @@ function suggestions(all: BuildingRow[], scope?: BuildingRow) {
   const out: { title: string; sub: string; q: string }[] = []
   const label = (b: BuildingRow) => `${b.building_id} ${b.name ?? ''}`.trim()
   if (scope) {
-    if (scope.conflict_count) out.push({ title: `What do the sources disagree on at ${scope.name ?? scope.building_id}?`, sub: `${scope.building_id} · ${scope.conflict_count} conflicting sources flagged`, q: `What do the sources disagree on at ${label(scope)}? Show both sides.` })
+    if (scope.conflict_count) out.push({ title: `What do the sources disagree on at ${scope.name ?? scope.building_id}?`, sub: `${scope.building_id} · ${scope.conflict_count} conflict${scope.conflict_count === 1 ? '' : 's'} flagged`, q: `What do the sources disagree on at ${label(scope)}? Show both sides.` })
     out.push({ title: 'Draft the committee brief', sub: `${scope.building_id} · one cited paragraph for the School Committee`, q: `Draft a short committee paragraph for ${label(scope)}: the decision needed and what the sources say.` })
     out.push({ title: 'Check the MSBA pathways', sub: `${scope.building_id} · runs the MSBA rules with citations`, q: `Which MSBA pathways is ${label(scope)} eligible for, and why?` })
   }
@@ -24,7 +24,7 @@ function suggestions(all: BuildingRow[], scope?: BuildingRow) {
   if (featured.length > 1)
     out.push({ title: 'Which featured buildings have conflicting sources?', sub: `${featured.length} featured buildings · ${featured.reduce((s, b) => s + (b.conflict_count ?? 0), 0)} conflicts flagged`, q: 'Which featured buildings have conflicting sources?' })
   for (const b of [...featured].sort((x, y) => (y.conflict_count ?? 0) - (x.conflict_count ?? 0)))
-    out.push({ title: `What do the sources disagree on at ${b.name ?? b.building_id}?`, sub: `${b.building_id} · ${b.conflict_count} conflicts · ${b.open_work_orders ?? 0} open work orders`, q: `What do the sources disagree on at ${label(b)}? Show both sides.` })
+    out.push({ title: `What do the sources disagree on at ${b.name ?? b.building_id}?`, sub: `${b.building_id} · ${b.conflict_count} conflict${b.conflict_count === 1 ? '' : 's'} · ${b.open_work_orders ?? 0} open work orders`, q: `What do the sources disagree on at ${label(b)}? Show both sides.` })
   return out.slice(0, 4)
 }
 

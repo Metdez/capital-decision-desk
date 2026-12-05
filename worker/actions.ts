@@ -74,6 +74,13 @@ async function runChecks(db: D1Database, p: ProposeInput): Promise<CheckResult[]
       add('every claim has a citation', !!br && claims.length > 0 && bare === 0, `${claims.length - bare}/${claims.length} claims cited`)
       break
     }
+    case 'ImportDataset': {
+      const j = await one("SELECT status, (SELECT COUNT(*) FROM import_row r WHERE r.job_id = j.job_id AND COALESCE(r.errors_json, '[]') = '[]') AS valid FROM import_job j WHERE job_id = ?", p.object_id)
+      add('import job exists', !!j, p.object_id)
+      add('import job is proposed', j?.status === 'proposed', String(j?.status ?? 'missing'))
+      add('at least one valid row', Number(j?.valid ?? 0) > 0, `${j?.valid ?? 0} valid rows`)
+      break
+    }
     default:
       throw new HttpError(400, `unknown action_type ${p.action_type}`)
   }
@@ -114,8 +121,9 @@ export async function decideAction(db: D1Database, runId: number, decision: 'app
 
   const done = (status: string) => db.prepare("UPDATE action_run SET status = ?, decided_by = ?, decided_at = datetime('now'), decision_note = ? WHERE run_id = ? AND status = 'proposed'")
     .bind(status, userId, note ?? null, runId)
+  const jobStatus = (s: string) => db.prepare("UPDATE import_job SET status = ?, updated_at = datetime('now') WHERE job_id = ?").bind(s, run.object_id)
   if (decision === 'reject') {
-    await done('rejected').run()
+    await db.batch([done('rejected'), ...(run.action_type === 'ImportDataset' ? [jobStatus('rejected')] : [])])
     return getRun(db, runId)
   }
 
@@ -153,6 +161,23 @@ export async function decideAction(db: D1Database, runId: number, decision: 'app
       const bid = Number(prm.brief_id ?? run.object_id)
       const old = await db.prepare('SELECT status FROM brief WHERE brief_id = ?').bind(bid).first<{ status: string }>()
       stmts.push(db.prepare("UPDATE brief SET status = 'approved' WHERE brief_id = ?").bind(bid), log('brief', String(bid), 'status', old?.status, 'approved'))
+      break
+    }
+    case 'ImportDataset': {
+      const job = await db.prepare("SELECT target FROM import_job WHERE job_id = ? AND status = 'proposed'").bind(run.object_id).first<{ target: string }>()
+      if (job?.target !== 'work_order' && job?.target !== 'building_system') throw new HttpError(409, `import job ${run.object_id} is not a proposed dataset import`)
+      const first = await db.prepare("SELECT data_json FROM import_row WHERE job_id = ? AND COALESCE(errors_json, '[]') = '[]' LIMIT 1").bind(run.object_id).first<{ data_json: string }>()
+      // Staged rows were written server-side from the imports.ts whitelist; the regex is a second guard since names go into SQL.
+      const c = Object.keys(JSON.parse(first?.data_json ?? '{}')).filter(k => /^[a-z_]+$/.test(k))
+      const woId = "'imp-' || substr(job_id, 1, 8) || '-' || row_no"
+      const pk = job.target === 'work_order' ? woId : "json_extract(data_json, '$.building_id') || '/' || json_extract(data_json, '$.system')"
+      const valid = `FROM import_row WHERE job_id = ? AND COALESCE(errors_json, '[]') = '[]'`
+      stmts.push(
+        db.prepare(`INSERT INTO ${job.target} (${[...(job.target === 'work_order' ? ['wo_id'] : []), ...c].join(', ')})
+          SELECT ${[...(job.target === 'work_order' ? [woId] : []), ...c.map(k => `json_extract(data_json, '$.${k}')`)].join(', ')} ${valid}`).bind(run.object_id),
+        db.prepare(`INSERT INTO edit_log (run_id, object_type, object_id, property, old_value, new_value, actor_id)
+          SELECT ?, ?, ${pk}, '*import*', NULL, substr(data_json, 1, 500), ? ${valid}`).bind(runId, job.target, userId, run.object_id),
+        jobStatus('applied'))
       break
     }
   }

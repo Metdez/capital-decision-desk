@@ -37,8 +37,10 @@ describe('MSBA evaluator', () => {
     expect(p.rules.find(r => r.rule.includes('overcrowded'))!.passed).toBe(false)
   })
 
-  it('39 of 84 enrolled -> consolidation candidate, ARP not_eligible', () => {
-    expect(arp({ ...base, enrollment: 39, design_capacity_sim: 84 }).rules.find(r => r.rule.includes('consolidation'))!.passed).toBe(false)
+  it('39 of 84 enrolled -> consolidation is a human call (no source says it), not an invented threshold', () => {
+    const p = arp({ ...base, enrollment: 39, design_capacity_sim: 84, systems: base.systems.map(s => s.system === 'Roof' ? { ...s, install_year: 1994 } : s) })
+    expect(p.rules.find(r => r.rule.includes('consolidation'))!.passed).toBeNull()
+    expect(p.verdict).toBe('needs_human')
   })
 
   it('every rule cites a document and local capital is always eligible', () => {

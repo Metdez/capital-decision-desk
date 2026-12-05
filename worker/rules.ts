@@ -75,12 +75,12 @@ export function evaluateMsba(i: MsbaInput): MsbaCheck {
     scope, age,
     { rule: 'Total project cost > $250,000', passed: arpCost > MIN_COST, cite: C.arpAges, detail: `Roof + windows replacement estimate ${usd(arpCost)} (SIMULATED)` },
     { rule: 'School is not overcrowded', passed: util == null ? null : util <= 1, cite: C.overcrowd, detail: utilTxt || 'Enrollment or design capacity missing' },
-    consolidationRule(i.building_status_sim, util, utilTxt),
+    consolidationRule(i.building_status_sim, utilTxt),
     { rule: 'Not caused by lack of routine maintenance', passed: null, cite: C.maintenance, detail: 'District must certify; work-order history is evidence, not proof. Human judgement.' },
   ]
 
   const poor = i.systems.filter(s => (s.condition ?? 0) >= 4).map(s => s.system)
-  const prios = [util != null && util > 1 && 'P2 severe overcrowding', poor.length > 0 && `P5 systems (${poor.length} rated 4-5: ${poor.slice(0, 4).join(', ')})`].filter(Boolean)
+  const prios = [util != null && util > 1 && 'P2 overcrowding (enrollment above design capacity; MSBA judges severity)', poor.length > 0 && `P5 systems (${poor.length} rated 4-5: ${poor.slice(0, 4).join(', ')})`].filter(Boolean)
   const coreCost = i.systems.reduce((a, s) => a + (s.replacement_cost_usd ?? 0), 0)
   const core: MsbaRule[] = [
     { rule: 'Matches a statutory priority', passed: prios.length > 0, cite: C.priorities, detail: prios.length ? prios.join('; ') + ' (SIMULATED inputs)' : 'No overcrowding and no system rated 4-5' },
@@ -106,11 +106,10 @@ export function evaluateMsba(i: MsbaInput): MsbaCheck {
   }
 }
 
-function consolidationRule(status: string | null, util: number | null, utilTxt: string): MsbaRule {
-  const base = { rule: 'School not being considered for consolidation', cite: C.consolidation }
-  if (status && /consolidat|vacant|swing|closing|closed/i.test(status)) return { ...base, passed: false, detail: `Building status "${status}" (SIMULATED)` }
-  if (util != null && util < 0.5) return { ...base, passed: false, detail: `${utilTxt}: under half full, a consolidation candidate` }
-  return { ...base, passed: true, detail: `Status "${status ?? 'unknown'}" (SIMULATED)` }
+// No input says whether a school is being considered for consolidation, so this stays a human call.
+function consolidationRule(status: string | null, utilTxt: string): MsbaRule {
+  return { rule: 'School not being considered for consolidation', cite: C.consolidation, passed: null,
+    detail: `No document in the pack says whether this school is under consolidation review; the district must state it. Context: status "${status ?? 'unknown'}"${utilTxt ? `, ${utilTxt}` : ''} (SIMULATED).` }
 }
 
 export async function checkMsba(db: D1Database, buildingId: string): Promise<MsbaCheck> {

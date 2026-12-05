@@ -161,6 +161,12 @@ const TOOLS: Record<string, { description: string; params: Record<string, string
       }
     },
   },
+  get_outside_data: {
+    description: 'Real outside public data for a building, not in the hackathon files: DESE attendance, chronic absence, accountability, class size; Climate Ready Boston flood zone and tract vulnerability; Boston building permits; Boston-wide resident children (building_id "*").',
+    params: { building_id: 'string' }, required: ['building_id'],
+    run: async (ctx, a) => rows(ctx, 'external_fact', (r) => `${r.building_id}/${r.label}`,
+      await all(ctx.env, "SELECT building_id, source, label, value, provenance, note FROM external_fact WHERE building_id IN (?, '*') ORDER BY ord", String(a.building_id))),
+  },
   get_work_orders: {
     description: 'Work-order counts by trade and the 15 most recent work orders (simulated data) for a building, optionally filtered by trade.',
     params: { building_id: 'string', trade: 'string' }, required: ['building_id'],
@@ -297,7 +303,7 @@ async function brief(req: Request, env: Env): Promise<Response> {
   if (!id || !audience) return Response.json({ error: 'building_id and audience (committee|family) required' }, { status: 400 })
   const ctx = await newCtx(env, req)
   const gathered: Record<string, string> = {}
-  for (const t of ['get_building', 'get_evidence', 'get_conflicts', 'get_work_orders', 'msba_check']) gathered[t] = await runTool(ctx, t, { building_id: id })
+  for (const t of ['get_building', 'get_evidence', 'get_conflicts', 'get_work_orders', 'get_outside_data', 'msba_check']) gathered[t] = await runTool(ctx, t, { building_id: id })
   if (gathered.get_building.includes('"error"')) return Response.json({ error: `no building ${id}` }, { status: 404 })
 
   // One call, no tool loop: the tools already ran above. JSON is asked for in the prompt, not via response_format (Grok's JSON mode took 150 s).

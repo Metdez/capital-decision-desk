@@ -45,6 +45,7 @@ export interface WorkOrderRow { wo_id: string; opened: S; trade: S; priority: S;
 export interface CapitalProjectRow { fiscal_year: number; project_number: string; title: S; location: S; total_budget_usd: N; expended_usd: N; publish_status: S; raw_rows: number }
 export interface MsbaProjectRow { msba_id: string; soi: S; school_as_printed: S; phase: S; project_type: S; scope: S }
 export interface CostOptionRow { option: string; cost_low_usd: N; cost_high_usd: N; years_low: N; years_high: N; msba_path: S; cost_basis: S }
+export interface ExternalFact { building_id: string; source: string; label: string; value: S; provenance: Provenance; url: S; note: S }
 export interface Claim { text: string; provenance: Provenance; citations: Citation[] }
 export interface BriefRow { brief_id: number; audience: string; body_md: string; claims_json: string; status: string; run_id: N; model_id: S; created_at: string }
 export interface BuildingDetail {
@@ -52,7 +53,7 @@ export interface BuildingDetail {
   work_orders: { total: number; open: number; by_trade: { trade: string; n: number }[]; heating_lockouts_24mo: number; recent: WorkOrderRow[] }
   capital_projects: CapitalProjectRow[]; msba_projects: MsbaProjectRow[]
   enrollment: { sy: number; total: number }[]; projection: { school_year: string; projected: number }[]
-  cost_options: CostOptionRow[]; msba: MsbaCheck; actions: ActionRun[]; briefs: BriefRow[]
+  cost_options: CostOptionRow[]; external?: ExternalFact[]; msba: MsbaCheck; actions: ActionRun[]; briefs: BriefRow[]
 }
 export interface Fact { fact_id: string; label: string; value_num: N; value_text: S; provenance: Provenance; source: S; note: S }
 export interface EditLog { edit_id: number; run_id: N; object_type: string; object_id: string; property: string; old_value: S; new_value: S; actor_id: string; edited_at: string }

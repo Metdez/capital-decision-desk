@@ -23,6 +23,7 @@ export default function BuildingPage({ id }: { id: string }) {
             <aside className="min-w-0 space-y-3 xl:sticky xl:top-14 xl:self-start">
               <Properties d={d} />
               <Enrollment d={d} />
+              <Outside d={d} />
             </aside>
           </div>
         </div>
@@ -428,6 +429,37 @@ function Enrollment({ d }: { d: BuildingDetail }) {
         <p className="mt-1 text-[12px]"><span className="text-muted">Projected <Prov p={prov('enrollment_projection', 'projected')} />:</span>{' '}
           {d.projection.map((p) => `${p.school_year} ${num(p.projected)}`).join(' · ')}</p>
       )}
+    </Card>
+  )
+}
+
+/** Outside public data fetched by data/external.py: not in the hackathon pack. Grouped by source, Boston-wide rows last. */
+function Outside({ d }: { d: BuildingDetail }) {
+  const rows = d.external ?? []
+  const groups = new Map<string, typeof rows>()
+  for (const r of rows) {
+    const k = r.building_id === '*' ? `${r.source} · Boston-wide` : r.source
+    groups.set(k, [...(groups.get(k) ?? []), r])
+  }
+  return (
+    <Card title="Outside data" right={<span className="text-[11px] text-muted">Not in the hackathon files</span>}>
+      {rows.length === 0 ? <p className="text-muted">No outside data matched this building.</p> : [...groups].map(([k, g]) => (
+        <div key={k} className="mb-2 last:mb-0">
+          <p className="mb-0.5 text-[11px] font-semibold uppercase text-muted">
+            {g[0].url ? <a href={g[0].url} target="_blank" rel="noreferrer" className="hover:text-accent hover:underline">{k} ↗</a> : k}
+          </p>
+          <dl className="divide-y divide-slate-100">
+            {g.map((r) => (
+              <div key={r.label} className="flex items-baseline justify-between gap-3 py-1" title={r.note ?? ''}>
+                <dt className="text-[12px] text-muted">{r.label}</dt>
+                <dd className="text-right">
+                  <V p={r.provenance}>{r.url?.startsWith('/docs/') ? <a href={r.url} target="_blank" rel="noreferrer" className="text-accent underline">{r.value}</a> : <span className={r.value?.startsWith('Yes') ? 'font-semibold text-red-700' : ''}>{r.value}</span>}</V>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ))}
     </Card>
   )
 }

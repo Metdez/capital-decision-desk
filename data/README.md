@@ -41,3 +41,15 @@ set -a && source ../.env && set +a && npx wrangler d1 execute capital-desk --rem
 FY27 BPS: 51 rows / $659,927,256 as published vs 39 projects / $579,188,087 deduped. DESE code wrong or stale: 30 buildings.
 Critical ratings: 251 published, 35 of them "not present", 216 loaded, 167 of those with no real BuildBPS anchor.
 Over design capacity (simulated): 34 of 90 single-code buildings.
+
+## Outside data (`external.py` → `external.sql`, table `external_fact`)
+
+Live public APIs, not the hackathon pack. Rerun: `python3 data/external.py && python3 data/test_external.py`, then `npx wrangler d1 execute capital-desk --remote --file data/external.sql`. About 4 minutes (permits are one query per building).
+
+| Source | Join | Provenance |
+|---|---|---|
+| DESE E2C: attendance, accountability, class size, mobility | `dese_code` = `org_code`, latest school year per dataset | PUBLIC |
+| Climate Ready Boston: 36 in and 9 in sea-level rise 1% flood, tract vulnerability counts | point-in-polygon on lat/lon | DERIVED |
+| Boston approved building permits | `<number> <street>*` address match, kept only within 300 m of the school | DERIVED |
+| DESE School Attending Children (Boston) | city level, `building_id = '*'` | PUBLIC |
+| MSBA School Survey 2025 | link only (`/docs/PUBLIC_msba_school_survey_2025.pdf`, from the hackathon pack) | PUBLIC |

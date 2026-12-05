@@ -81,7 +81,7 @@ async function buildingDetail(db: D1Database, id: string) {
   if (!building) throw new HttpError(404, `building ${id} not found`)
   const dese = (building.dese_code as string) ?? ''
   const q = (sql: string, ...b: unknown[]) => db.prepare(sql).bind(...b)
-  const [provRows, systems, findings, woTot, byTrade, lockouts, recent, capital, msbaProj, enrollment, projection, costs] = await db.batch([
+  const [provRows, systems, findings, woTot, byTrade, lockouts, recent, capital, msbaProj, enrollment, projection, costs, external] = await db.batch([
     q("SELECT property, provenance FROM property_def WHERE object_type = 'building'"),
     q('SELECT * FROM building_system WHERE building_id = ? ORDER BY system_group, system', id),
     q(`SELECT x.*, e.doc_id AS ev_doc, e.page AS ev_page, e.quote AS ev_quote, d.url AS ev_url FROM finding x ${EV_JOIN} WHERE x.building_id = ? ORDER BY x.kind, x.system`, id),
@@ -94,6 +94,7 @@ async function buildingDetail(db: D1Database, id: string) {
     q('SELECT sy, total FROM enrollment WHERE dese_code = ? ORDER BY sy', dese),
     q('SELECT school_year, SUM(projected) AS projected FROM enrollment_projection WHERE dese_code = ? GROUP BY school_year ORDER BY school_year', dese),
     q('SELECT * FROM cost_option WHERE building_id = ?', id),
+    q("SELECT * FROM external_fact WHERE building_id IN (?, '*') ORDER BY building_id = '*', ord", id),
   ])
   const wo = woTot.results[0] as { total: number; open: number }
   return {
@@ -107,6 +108,7 @@ async function buildingDetail(db: D1Database, id: string) {
     capital_projects: capital.results, msba_projects: msbaProj.results,
     enrollment: enrollment.results, projection: projection.results,
     cost_options: costs.results,
+    external: external.results,
     msba: await checkMsba(db, id),
     actions: await runs(db, 'SELECT * FROM action_run WHERE object_id = ? OR object_id IN (SELECT CAST(brief_id AS TEXT) FROM brief WHERE building_id = ?) ORDER BY run_id DESC', id, id),
     briefs: await briefRows(db, id),

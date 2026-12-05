@@ -1,0 +1,41 @@
+{
+ "first": {
+  "id": "b6382cdb-4aa3-43d6-9de8-2b8e849618f3",
+  "object": "chat.completion",
+  "created": 1796486749,
+  "model": "xai/grok-4.7",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": "{\"items\":[{\"system\":\"Roof\",\"page\":1,\"quote\":\"Roof Fair Membrane blistering and open seams Plan (3-5 yrs)\",\"install_year\":null,\"rating_raw\":\"Fair\",\"life_remaining_pct\":null,\"deficiency\":\"Membrane blistering and open seams\",\"repair_cost_usd\":null,\"priority\":\"Plan (3-5 yrs)\"},{\"system\":\"Exterior walls & masonry\",\"page\":1,\"quote\":\"Exterior walls & masonry Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Windows & exterior doors\",\"page\":1,\"quote\":\"Windows & exterior doors Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Boiler / heating plant\",\"page\":1,\"quote\":\"Boiler / heating plant Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Heating distribution (piping, radiators)\",\"page\":1,\"quote\":\"Heating distribution (piping, radiators) Fair Pipe leaks in crawl space Plan (3-5 yrs)\",\"install_year\":null,\"rating_raw\":\"Fair\",\"life_remaining_pct\":null,\"deficiency\":\"Pipe leaks in crawl space\",\"repair_cost_usd\":null,\"priority\":\"Plan (3-5 yrs)\"},{\"system\":\"Ventilation / air handling\",\"page\":1,\"quote\":\"Ventilation / air handling Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Cooling\",\"page\":1,\"quote\":\"Cooling Poor Chiller past life; refrigerant being phased out Soon (1-2 yrs)\",\"install_year\":null,\"rating_raw\":\"Poor\",\"life_remaining_pct\":null,\"deficiency\":\"Chiller past life; refrigerant being phased out\",\"repair_cost_usd\":null,\"priority\":\"Soon (1-2 yrs)\"},{\"system\":\"Controls / building automation\",\"page\":1,\"quote\":\"Controls / building automation Fair Automation points failed; heating on manual override Plan (3-5 yrs)\",\"install_year\":null,\"rating_raw\":\"Fair\",\"life_remaining_pct\":null,\"deficiency\":\"Automation points failed; heating on manual override\",\"repair_cost_usd\":null,\"priority\":\"Plan (3-5 yrs)\"},{\"system\":\"Electrical service & distribution\",\"page\":1,\"quote\":\"Electrical service & distribution Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Lighting\",\"page\":1,\"quote\":\"Lighting Fair Exterior lighting failing at entrances Plan (3-5 yrs)\",\"install_year\":null,\"rating_raw\":\"Fair\",\"life_remaining_pct\":null,\"deficiency\":\"Exterior lighting failing at entrances\",\"repair_cost_usd\":null,\"priority\":\"Plan (3-5 yrs)\"},{\"system\":\"Fire alarm & life safety\",\"page\":1,\"quote\":\"Fire alarm & life safety Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Fire sprinklers\",\"page\":1,\"quote\":\"Fire sprinklers Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Toilets & plumbing fixtures\",\"page\":1,\"quote\":\"Toilets & plumbing fixtures Fair Fixtures worn; several out of service Plan (3-5 yrs)\",\"install_year\":null,\"rating_raw\":\"Fair\",\"life_remaining_pct\":null,\"deficiency\":\"Fixtures worn; several out of service\",\"repair_cost_usd\":null,\"priority\":\"Plan (3-5 yrs)\"},{\"system\":\"Plumbing distribution\",\"page\":1,\"quote\":\"Plumbing distribution Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Elevator / vertical access\",\"page\":1,\"quote\":\"Elevator / vertical access Failed Elevator frequently out of service Now\",\"install_year\":null,\"rating_raw\":\"Failed\",\"life_remaining_pct\":null,\"deficiency\":\"Elevator frequently out of service\",\"repair_cost_usd\":null,\"priority\":\"Now\"},{\"system\":\"Accessibility (entrances, toilets, routes)\",\"page\":1,\"quote\":\"Accessibility (entrances, toilets, routes) Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Secure entry\",\"page\":1,\"quote\":\"Secure entry Fair Door camera and buzzer out of service Plan (3-5 yrs)\",\"install_year\":null,\"rating_raw\":\"Fair\",\"life_remaining_pct\":null,\"deficiency\":\"Door camera and buzzer out of service\",\"repair_cost_usd\":null,\"priority\":\"Plan (3-5 yrs)\"},{\"system\":\"Site paving, play areas & drainage\",\"page\":1,\"quote\":\"Site paving, play areas & drainage Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"}]}",
+     "reasoning_content": "I will extract the Facility Condition Assessment PDF into JSON.\n\nThe \"System conditions\" table has 18 rows. Each row will become one JSON item with the system name, condition, notes, and priority. Install year is null because that column is not printed. The full row text will be copied exactly from page 1.\n\nThe rating_raw field will hold the printed condition value. Deficiency will be the notes text or null if empty. Life remaining, repair cost, and priority are also null.",
+     "refusal": null
+    },
+    "finish_reason": "stop"
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 2486,
+   "completion_tokens": 1360,
+   "total_tokens": 6229,
+   "prompt_tokens_details": {
+    "text_tokens": 2486,
+    "audio_tokens": 0,
+    "image_tokens": 0,
+    "cached_tokens": 1792
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 2383,
+    "audio_tokens": 0,
+    "accepted_prediction_tokens": 0,
+    "rejected_prediction_tokens": 0
+   },
+   "num_sources_used": 0,
+   "cost_in_usd_ticks": 247420000
+  },
+  "system_fingerprint": "fp_b507827d1c19f448",
+  "service_tier": "default"
+ }
+}

@@ -1,0 +1,34 @@
+name: deploy
+# Every push deploys to Cloudflare. Commit message containing [extract] reruns PDF extraction
+# (cached Grok outputs in extract/out make it cheap) and reloads evidence into D1.
+on:
+  push:
+  workflow_dispatch:
+concurrency: { group: deploy, cancel-in-progress: false }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Extract PDFs and load evidence
+        if: contains(github.event.head_commit.message, '[extract]') || github.event_name == 'workflow_dispatch'
+        run: |
+          pip install pypdf
+          python3 extract/extract.py
+          npx wrangler d1 execute capital-desk --remote --file data/evidence.sql
+      - name: Typecheck (report only)
+        run: npx tsc -b || echo "::warning::tsc failed"
+      - run: npx vite build
+      - run: npx wrangler deploy
+      - name: Smoke test
+        run: |
+          U=https://capital-desk.zh-a16.workers.dev
+          curl -fsS $U/ > /dev/null
+          curl -fsS $U/api/buildings | head -c 200
+          curl -fsS $U/api/msba/BPS-049 | head -c 200

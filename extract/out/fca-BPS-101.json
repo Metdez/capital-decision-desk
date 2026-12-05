@@ -1,0 +1,41 @@
+{
+ "first": {
+  "id": "238d92b0-2549-497f-bcb0-e4497bb2a037",
+  "object": "chat.completion",
+  "created": 1796486754,
+  "model": "xai/grok-4.7",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": "{\"items\":[{\"system\":\"Roof\",\"page\":1,\"quote\":\"Roof Fair Membrane blistering and open seams Plan (3-5 yrs)\",\"install_year\":null,\"rating_raw\":\"Fair\",\"life_remaining_pct\":null,\"deficiency\":\"Membrane blistering and open seams\",\"repair_cost_usd\":null,\"priority\":\"Plan (3-5 yrs)\"},{\"system\":\"Exterior walls & masonry\",\"page\":1,\"quote\":\"Exterior walls & masonry Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Windows & exterior doors\",\"page\":1,\"quote\":\"Windows & exterior doors Fair Single-glazed steel windows; several inoperable Plan (3-5 yrs)\",\"install_year\":null,\"rating_raw\":\"Fair\",\"life_remaining_pct\":null,\"deficiency\":\"Single-glazed steel windows; several inoperable\",\"repair_cost_usd\":null,\"priority\":\"Plan (3-5 yrs)\"},{\"system\":\"Boiler / heating plant\",\"page\":1,\"quote\":\"Boiler / heating plant Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Heating distribution (piping, radiators)\",\"page\":1,\"quote\":\"Heating distribution (piping, radiators) Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Ventilation / air handling\",\"page\":1,\"quote\":\"Ventilation / air handling Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Cooling\",\"page\":1,\"quote\":\"Cooling Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Controls / building automation\",\"page\":1,\"quote\":\"Controls / building automation Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Electrical service & distribution\",\"page\":1,\"quote\":\"Electrical service & distribution Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Lighting\",\"page\":1,\"quote\":\"Lighting Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Fire alarm & life safety\",\"page\":1,\"quote\":\"Fire alarm & life safety Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Fire sprinklers\",\"page\":1,\"quote\":\"Fire sprinklers Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Toilets & plumbing fixtures\",\"page\":1,\"quote\":\"Toilets & plumbing fixtures Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Plumbing distribution\",\"page\":1,\"quote\":\"Plumbing distribution Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Elevator / vertical access\",\"page\":1,\"quote\":\"Elevator / vertical access Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Accessibility (entrances, toilets, routes)\",\"page\":1,\"quote\":\"Accessibility (entrances, toilets, routes) Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Secure entry\",\"page\":1,\"quote\":\"Secure entry Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Site paving, play areas & drainage\",\"page\":1,\"quote\":\"Site paving, play areas & drainage Fair Asphalt cracked; trip hazards in play yard Plan (3-5 yrs)\",\"install_year\":null,\"rating_raw\":\"Fair\",\"life_remaining_pct\":null,\"deficiency\":\"Asphalt cracked; trip hazards in play yard\",\"repair_cost_usd\":null,\"priority\":\"Plan (3-5 yrs)\"}]}",
+     "reasoning_content": "I need to extract the Facility Condition Assessment PDF into JSON.\n\nI'm parsing the \"System conditions\" table into 18 JSON rows. Each row captures the building system, condition, notes, and priority.\n\nRows 13 through 18 are now parsed. The last row flags asphalt cracking and play-yard trip hazards as fair priority items.\n\nThe schema requires exact enum values for the system field. Each row needs the page number, the full text copied character-for-character from that page, and nulls for install year, raw rating, and life remaining when those details are absent.\n\nThe schema also requires a deficiency field, a repair cost field, and a priority field. The table lacks install year, life remaining, and repair cost, so those will be null. Deficiency maps to the Notes column, but it is null when that column reads \"No significant issues observed.\" Priority maps to the Priority column, though \"None\" is printed there.\n\nI will include \"None\" as the priority value because it is printed in the table. I am now extracting the exact row text for each entry, replacing line breaks with single spaces.\n\nThe raw text places each table cell on its own line. The Heating distribution row is split across two lines, so the system name must be joined when building the exact quote.\n\nThe Accessibility row is also split across two lines and must be joined into a single quote. Every row belongs to page 1.\n\nFair rows map to specific deficiency strings: membrane blistering and open seams for the roof, single-glazed steel windows with several inoperable units for windows, and asphalt cracking with trip hazards for site paving. Good rows have null deficiencies.",
+     "refusal": null
+    },
+    "finish_reason": "stop"
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 2462,
+   "completion_tokens": 1278,
+   "total_tokens": 6183,
+   "prompt_tokens_details": {
+    "text_tokens": 2462,
+    "audio_tokens": 0,
+    "image_tokens": 0,
+    "cached_tokens": 1792
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 2443,
+    "audio_tokens": 0,
+    "accepted_prediction_tokens": 0,
+    "rejected_prediction_tokens": 0
+   },
+   "num_sources_used": 0,
+   "cost_in_usd_ticks": 245620000
+  },
+  "system_fingerprint": "fp_b507827d1c19f448",
+  "service_tier": "default"
+ }
+}

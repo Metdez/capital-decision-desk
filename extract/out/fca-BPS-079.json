@@ -1,0 +1,41 @@
+{
+ "first": {
+  "id": "b2816b0a-1590-93a5-917f-f96250de0239",
+  "object": "chat.completion",
+  "created": 1796486710,
+  "model": "xai/grok-4.7",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": "{\"items\":[{\"system\":\"Roof\",\"page\":1,\"quote\":\"Roof 25 25 0%\",\"install_year\":null,\"rating_raw\":null,\"life_remaining_pct\":0,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":null},{\"system\":\"Exterior walls & masonry\",\"page\":1,\"quote\":\"Exterior walls & masonry 75 50 33%\",\"install_year\":null,\"rating_raw\":null,\"life_remaining_pct\":33,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":null},{\"system\":\"Windows & exterior doors\",\"page\":1,\"quote\":\"Windows & exterior doors 35 14 60%\",\"install_year\":null,\"rating_raw\":null,\"life_remaining_pct\":60,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":null},{\"system\":\"Boiler / heating plant\",\"page\":1,\"quote\":\"Boiler / heating plant 30 16 47% Burner controls obsolete; parts no longer available\",\"install_year\":null,\"rating_raw\":null,\"life_remaining_pct\":47,\"deficiency\":\"Burner controls obsolete; parts no longer available\",\"repair_cost_usd\":null,\"priority\":null},{\"system\":\"Heating distribution (piping, radiators)\",\"page\":1,\"quote\":\"Heating distribution (piping, radiators) 45 50 0%\",\"install_year\":null,\"rating_raw\":null,\"life_remaining_pct\":0,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":null},{\"system\":\"Ventilation / air handling\",\"page\":1,\"quote\":\"Ventilation / air handling 25 25 0%\",\"install_year\":null,\"rating_raw\":null,\"life_remaining_pct\":0,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":null},{\"system\":\"Cooling\",\"page\":1,\"quote\":\"Cooling 20 5 75%\",\"install_year\":null,\"rating_raw\":null,\"life_remaining_pct\":75,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":null},{\"system\":\"Controls / building automation\",\"page\":1,\"quote\":\"Controls / building automation 15 15 0% Controls outdated; no remote access\",\"install_year\":null,\"rating_raw\":null,\"life_remaining_pct\":0,\"deficiency\":\"Controls outdated; no remote access\",\"repair_cost_usd\":null,\"priority\":null},{\"system\":\"Electrical service & distribution\",\"page\":1,\"quote\":\"Electrical service & distribution 40 10 75%\",\"install_year\":null,\"rating_raw\":null,\"life_remaining_pct\":75,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":null},{\"system\":\"Lighting\",\"page\":1,\"quote\":\"Lighting 20 11 45% Exterior lighting failing at entrances\",\"install_year\":null,\"rating_raw\":null,\"life_remaining_pct\":45,\"deficiency\":\"Exterior lighting failing at entrances\",\"repair_cost_usd\":null,\"priority\":null},{\"system\":\"Fire alarm & life safety\",\"page\":1,\"quote\":\"Fire alarm & life safety 20 14 30%\",\"install_year\":null,\"rating_raw\":null,\"life_remaining_pct\":30,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":null},{\"system\":\"Fire sprinklers\",\"page\":1,\"quote\":\"Fire sprinklers 50 7 86%\",\"install_year\":null,\"rating_raw\":null,\"life_remaining_pct\":86,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":null},{\"system\":\"Toilets & plumbing fixtures\",\"page\":1,\"quote\":\"Toilets & plumbing fixtures 35 0 100%\",\"install_year\":null,\"rating_raw\":null,\"life_remaining_pct\":100,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":null},{\"system\":\"Plumbing distribution\",\"page\":1,\"quote\":\"Plumbing distribution 50 50 0%\",\"install_year\":null,\"rating_raw\":null,\"life_remaining_pct\":0,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":null},{\"system\":\"Elevator / vertical access\",\"page\":1,\"quote\":\"Elevator / vertical access 25 17 32%\",\"install_year\":null,\"rating_raw\":null,\"life_remaining_pct\":32,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":null},{\"system\":\"Accessibility (entrances, toilets, routes)\",\"page\":1,\"quote\":\"Accessibility (entrances, toilets, routes) 30 23 23%\",\"install_year\":null,\"rating_raw\":null,\"life_remaining_pct\":23,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":null},{\"system\":\"Secure entry\",\"page\":1,\"quote\":\"Secure entry 15 21 0%\",\"install_year\":null,\"rating_raw\":null,\"life_remaining_pct\":0,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":null},{\"system\":\"Site paving, play areas & drainage\",\"page\":1,\"quote\":\"Site paving, play areas & drainage 25 29 0% Fencing damaged at perimeter\",\"install_year\":null,\"rating_raw\":null,\"life_remaining_pct\":0,\"deficiency\":\"Fencing damaged at perimeter\",\"repair_cost_usd\":null,\"priority\":null}]}",
+     "reasoning_content": "I will extract the Facility Condition Assessment into JSON.\n\nThe table has five columns: System, Service life, Age, Life remaining, and Comment. The schema requires nine fields. I will infer the missing data from the text.\n\nI have mapped the 18 systems from the table. I will infer the missing fields from the comments and service-life data.\n\nI have identified the final five systems in the table. I will extract install_year, rating_raw, and life_remaining_pct directly from the printed cells.\n\nThe Life remaining column likely represents the rating_raw value. I still need to extract install_year, repair_cost_usd, and priority from the comments.\n\nThe Life remaining column is a separate field from the rating, so rating_raw will be null for every system. Install_year must also be null because the report never prints an installed or replaced year.\n\nI will reconstruct each row's exact quote text from the PDF, preserving the original line breaks. Repair cost and priority remain null.\n\nI am reconstructing the exact quote text for each row by joining the printed cells with single spaces. The first four systems are now mapped: Roof, Exterior walls & masonry, Windows & exterior doors, and Boiler / heating plant.\n\nHeating distribution (piping, radiators) 45 50 0%\n\nThe next six systems are now mapped: Ventilation / air handling, Cooling, Controls / building automation, Electrical service & distribution, Lighting, and Fire alarm & life safety.\n\nI have reconstructed the exact quote text for the remaining eight systems. The final row is Site paving, play areas & drainage.\n\nI have reconstructed the exact quote text for the final system row. I have also extracted the deficiency comments from the printed cells, noting that most systems show no significant issues.\n\nI have assigned the life_remaining_pct values for all 18 systems. I am reconsidering whether rating_raw should be set to the printed life remaining percentage, since the rating scale is defined as percent of expected service life remaining.\n\nAll 18 systems will have page set to 1. The year built is a building-level detail, not an individual system install date.\n\nI am finalizing the JSON output. I am deciding whether rating_raw should be the life remaining percentage as a string.\n\nThe rating_raw field should be populated from the printed Life remaining percentage. The building summary explicitly defines the rating scale as percent of expected service life remaining, and the examples include values like \"72%\" that match this column.\n\nI have decided to set rating_raw to null. The printed table contains no separate rating column, only a Life remaining column.",
+     "refusal": null
+    },
+    "finish_reason": "stop"
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 2423,
+   "completion_tokens": 1221,
+   "total_tokens": 7300,
+   "prompt_tokens_details": {
+    "text_tokens": 2423,
+    "audio_tokens": 0,
+    "image_tokens": 0,
+    "cached_tokens": 1792
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 3656,
+    "audio_tokens": 0,
+    "accepted_prediction_tokens": 0,
+    "rejected_prediction_tokens": 0
+   },
+   "num_sources_used": 0,
+   "cost_in_usd_ticks": 314200000
+  },
+  "system_fingerprint": "fp_b507827d1c19f448",
+  "service_tier": "default"
+ }
+}

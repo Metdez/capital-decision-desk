@@ -1,0 +1,41 @@
+{
+ "first": {
+  "id": "b6b8e63f-7e79-4199-8a2b-0cd43facfa23",
+  "object": "chat.completion",
+  "created": 1796486777,
+  "model": "xai/grok-4.7",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": "{\"items\":[{\"system\":\"Roof\",\"page\":1,\"quote\":\"Roof Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Exterior walls & masonry\",\"page\":1,\"quote\":\"Exterior walls & masonry Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Windows & exterior doors\",\"page\":1,\"quote\":\"Windows & exterior doors Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Boiler / heating plant\",\"page\":1,\"quote\":\"Boiler / heating plant Fair Refractory deterioration; one of two boilers out of service Plan (3-5 yrs)\",\"install_year\":null,\"rating_raw\":\"Fair\",\"life_remaining_pct\":null,\"deficiency\":\"Refractory deterioration; one of two boilers out of service\",\"repair_cost_usd\":null,\"priority\":\"Plan (3-5 yrs)\"},{\"system\":\"Heating distribution (piping, radiators)\",\"page\":1,\"quote\":\"Heating distribution (piping, radiators) Fair Radiator valves seized; overheating in some rooms Plan (3-5 yrs)\",\"install_year\":null,\"rating_raw\":\"Fair\",\"life_remaining_pct\":null,\"deficiency\":\"Radiator valves seized; overheating in some rooms\",\"repair_cost_usd\":null,\"priority\":\"Plan (3-5 yrs)\"},{\"system\":\"Ventilation / air handling\",\"page\":1,\"quote\":\"Ventilation / air handling Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Cooling\",\"page\":1,\"quote\":\"Cooling Poor No cooling; classrooms exceed 85F in June Soon (1-2 yrs)\",\"install_year\":null,\"rating_raw\":\"Poor\",\"life_remaining_pct\":null,\"deficiency\":\"No cooling; classrooms exceed 85F in June\",\"repair_cost_usd\":null,\"priority\":\"Soon (1-2 yrs)\"},{\"system\":\"Controls / building automation\",\"page\":1,\"quote\":\"Controls / building automation Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Electrical service & distribution\",\"page\":1,\"quote\":\"Electrical service & distribution Fair Service at capacity; cannot add cooling Plan (3-5 yrs)\",\"install_year\":null,\"rating_raw\":\"Fair\",\"life_remaining_pct\":null,\"deficiency\":\"Service at capacity; cannot add cooling\",\"repair_cost_usd\":null,\"priority\":\"Plan (3-5 yrs)\"},{\"system\":\"Lighting\",\"page\":1,\"quote\":\"Lighting Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Fire alarm & life safety\",\"page\":1,\"quote\":\"Fire alarm & life safety Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Fire sprinklers\",\"page\":1,\"quote\":\"Fire sprinklers Fair Building not sprinklered Plan (3-5 yrs)\",\"install_year\":null,\"rating_raw\":\"Fair\",\"life_remaining_pct\":null,\"deficiency\":\"Building not sprinklered\",\"repair_cost_usd\":null,\"priority\":\"Plan (3-5 yrs)\"},{\"system\":\"Toilets & plumbing fixtures\",\"page\":1,\"quote\":\"Toilets & plumbing fixtures Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Plumbing distribution\",\"page\":1,\"quote\":\"Plumbing distribution Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Elevator / vertical access\",\"page\":1,\"quote\":\"Elevator / vertical access Failed No elevator; upper floors not accessible Now\",\"install_year\":null,\"rating_raw\":\"Failed\",\"life_remaining_pct\":null,\"deficiency\":\"No elevator; upper floors not accessible\",\"repair_cost_usd\":null,\"priority\":\"Now\"},{\"system\":\"Accessibility (entrances, toilets, routes)\",\"page\":1,\"quote\":\"Accessibility (entrances, toilets, routes) Fair Ramps exceed allowed slope Plan (3-5 yrs)\",\"install_year\":null,\"rating_raw\":\"Fair\",\"life_remaining_pct\":null,\"deficiency\":\"Ramps exceed allowed slope\",\"repair_cost_usd\":null,\"priority\":\"Plan (3-5 yrs)\"},{\"system\":\"Secure entry\",\"page\":1,\"quote\":\"Secure entry Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Site paving, play areas & drainage\",\"page\":1,\"quote\":\"Site paving, play areas & drainage Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"}]}",
+     "reasoning_content": "I will extract the Facility Condition Assessment into JSON.\n\nI will extract 18 rows from the System conditions table. Each row maps to a building system with its condition rating and notes. Install year, life remaining, and repair cost are not printed in the table.\n\nI will copy each row's text exactly from the page, replacing line breaks with spaces. Priority appears in the last column.\n\nI am now extracting the remaining rows. The heating and cooling systems show fair or poor ratings with specific defects noted. Electrical service is at capacity. Ventilation, lighting, and fire alarm conditions are good.\n\nFire sprinklers are fair with no building coverage. Elevator access is failed; upper floors lack an elevator. Accessibility ramps exceed allowed slope and need attention. All remaining systems\u2014plumbing, secure entry, and site facilities\u2014are rated good.",
+     "refusal": null
+    },
+    "finish_reason": "stop"
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 2493,
+   "completion_tokens": 1353,
+   "total_tokens": 5988,
+   "prompt_tokens_details": {
+    "text_tokens": 2493,
+    "audio_tokens": 0,
+    "image_tokens": 0,
+    "cached_tokens": 1792
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 2142,
+    "audio_tokens": 0,
+    "accepted_prediction_tokens": 0,
+    "rejected_prediction_tokens": 0
+   },
+   "num_sources_used": 0,
+   "cost_in_usd_ticks": 232680000
+  },
+  "system_fingerprint": "fp_b507827d1c19f448",
+  "service_tier": "default"
+ }
+}

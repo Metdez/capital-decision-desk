@@ -1,0 +1,41 @@
+{
+ "first": {
+  "id": "944fd1af-d9c2-49ff-97f9-6efb059dc4ad",
+  "object": "chat.completion",
+  "created": 1796486774,
+  "model": "xai/grok-4.7",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": "{\"items\":[{\"system\":\"Roof\",\"page\":1,\"quote\":\"Roof Fair Flashing failures at parapets; ponding at drains Plan (3-5 yrs)\",\"install_year\":null,\"rating_raw\":\"Fair\",\"life_remaining_pct\":null,\"deficiency\":\"Flashing failures at parapets; ponding at drains\",\"repair_cost_usd\":null,\"priority\":\"Plan (3-5 yrs)\"},{\"system\":\"Exterior walls & masonry\",\"page\":1,\"quote\":\"Exterior walls & masonry Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Windows & exterior doors\",\"page\":1,\"quote\":\"Windows & exterior doors Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Boiler / heating plant\",\"page\":1,\"quote\":\"Boiler / heating plant Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Heating distribution (piping, radiators)\",\"page\":1,\"quote\":\"Heating distribution (piping, radiators) Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Ventilation / air handling\",\"page\":1,\"quote\":\"Ventilation / air handling Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Cooling\",\"page\":1,\"quote\":\"Cooling Failed Window AC units only in some rooms Now\",\"install_year\":null,\"rating_raw\":\"Failed\",\"life_remaining_pct\":null,\"deficiency\":\"Window AC units only in some rooms\",\"repair_cost_usd\":null,\"priority\":\"Now\"},{\"system\":\"Controls / building automation\",\"page\":1,\"quote\":\"Controls / building automation Failed Pneumatic controls; no central monitoring Now\",\"install_year\":null,\"rating_raw\":\"Failed\",\"life_remaining_pct\":null,\"deficiency\":\"Pneumatic controls; no central monitoring\",\"repair_cost_usd\":null,\"priority\":\"Now\"},{\"system\":\"Electrical service & distribution\",\"page\":1,\"quote\":\"Electrical service & distribution Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Lighting\",\"page\":1,\"quote\":\"Lighting Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Fire alarm & life safety\",\"page\":1,\"quote\":\"Fire alarm & life safety Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Fire sprinklers\",\"page\":1,\"quote\":\"Fire sprinklers Fair Corrosion at dry-pipe valve Plan (3-5 yrs)\",\"install_year\":null,\"rating_raw\":\"Fair\",\"life_remaining_pct\":null,\"deficiency\":\"Corrosion at dry-pipe valve\",\"repair_cost_usd\":null,\"priority\":\"Plan (3-5 yrs)\"},{\"system\":\"Toilets & plumbing fixtures\",\"page\":1,\"quote\":\"Toilets & plumbing fixtures Poor Fixtures worn; several out of service Soon (1-2 yrs)\",\"install_year\":null,\"rating_raw\":\"Poor\",\"life_remaining_pct\":null,\"deficiency\":\"Fixtures worn; several out of service\",\"repair_cost_usd\":null,\"priority\":\"Soon (1-2 yrs)\"},{\"system\":\"Plumbing distribution\",\"page\":1,\"quote\":\"Plumbing distribution Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"},{\"system\":\"Elevator / vertical access\",\"page\":1,\"quote\":\"Elevator / vertical access Poor Wheelchair lift unreliable Soon (1-2 yrs)\",\"install_year\":null,\"rating_raw\":\"Poor\",\"life_remaining_pct\":null,\"deficiency\":\"Wheelchair lift unreliable\",\"repair_cost_usd\":null,\"priority\":\"Soon (1-2 yrs)\"},{\"system\":\"Accessibility (entrances, toilets, routes)\",\"page\":1,\"quote\":\"Accessibility (entrances, toilets, routes) Fair Main entrance has steps only Plan (3-5 yrs)\",\"install_year\":null,\"rating_raw\":\"Fair\",\"life_remaining_pct\":null,\"deficiency\":\"Main entrance has steps only\",\"repair_cost_usd\":null,\"priority\":\"Plan (3-5 yrs)\"},{\"system\":\"Secure entry\",\"page\":1,\"quote\":\"Secure entry Fair Multiple unsecured entrances during arrival Plan (3-5 yrs)\",\"install_year\":null,\"rating_raw\":\"Fair\",\"life_remaining_pct\":null,\"deficiency\":\"Multiple unsecured entrances during arrival\",\"repair_cost_usd\":null,\"priority\":\"Plan (3-5 yrs)\"},{\"system\":\"Site paving, play areas & drainage\",\"page\":1,\"quote\":\"Site paving, play areas & drainage Good No significant issues observed. None\",\"install_year\":null,\"rating_raw\":\"Good\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":null,\"priority\":\"None\"}]}",
+     "reasoning_content": "Extracting the Facility Condition Assessment into JSON.\n\nMapping the 18 rows of the System conditions table. Each row will include the building system, condition rating, and deficiency notes. Install year and life remaining are not printed. The $9.9 million total deferred maintenance is a summary figure.\n\nRepair cost is null per row. Priority maps directly from the table. The quote will be copied exactly from the page, with line breaks replaced by spaces.\n\nHeating distribution and ventilation show no issues. Cooling is failed due to window AC units in some rooms. Controls are failed with no central monitoring. Fire sprinklers are fair with dry-pipe valve corrosion, planned for 3-5 years.\n\nToilets and plumbing fixtures are poor with worn fixtures out of service, scheduled for 1-2 years. Elevator access is poor due to an unreliable wheelchair lift, also planned for 1-2 years. Accessibility and secure entry are fair with main entrance steps and unsecured entrances, both planned for 3-5 years.",
+     "refusal": null
+    },
+    "finish_reason": "stop"
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 2484,
+   "completion_tokens": 1347,
+   "total_tokens": 5864,
+   "prompt_tokens_details": {
+    "text_tokens": 2484,
+    "audio_tokens": 0,
+    "image_tokens": 0,
+    "cached_tokens": 1152
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 2033,
+    "audio_tokens": 0,
+    "accepted_prediction_tokens": 0,
+    "rejected_prediction_tokens": 0
+   },
+   "num_sources_used": 0,
+   "cost_in_usd_ticks": 235200000
+  },
+  "system_fingerprint": "fp_b507827d1c19f448",
+  "service_tier": "default"
+ }
+}

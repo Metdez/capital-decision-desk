@@ -1,0 +1,41 @@
+{
+ "first": {
+  "id": "02f69b02-39d7-92e6-affe-9b70aa50332c",
+  "object": "chat.completion",
+  "created": 1796486911,
+  "model": "xai/grok-4.7",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": "{\"items\":[{\"kind\":\"request\",\"page\":1,\"quote\":\"A resident asked whether the district will publish building condition data.\",\"school_name\":null,\"address\":null,\"system\":null,\"summary\":\"A resident asked whether the district will publish building condition data.\"},{\"kind\":\"concern\",\"page\":1,\"quote\":\"A parent raised concerns about the main entrance not being accessible for a child who uses a wheelchair.\",\"school_name\":null,\"address\":null,\"system\":\"Accessibility (entrances, toilets, routes)\",\"summary\":\"A parent raised concerns about the main entrance not being accessible for a child who uses a wheelchair.\"},{\"kind\":\"decision\",\"page\":1,\"quote\":\"The subcommittee voted 3-0 to accept the facilities update.\",\"school_name\":null,\"address\":null,\"system\":null,\"summary\":\"The subcommittee voted 3-0 to accept the facilities update.\"}]}",
+     "reasoning_content": "I need to extract the Boston School Committee facilities subcommittee minutes into JSON using a specific schema.\n\nI'm parsing the synthetic minutes to identify key fields like date, location, and attendance.\n\nI've identified the remaining substantive points: the facilities update, public comments about building condition data and wheelchair accessibility, the 3-0 vote to accept the update, and adjournment at 7:41 PM. I will return one JSON item per point.\n\nI will classify each point as a concern, request, or decision. If a paragraph names two schools, I will split it into separate items per school. I will skip the boilerplate staff summary and attendance details. Each item must include the exact quote from the page with line breaks converted to spaces.\n\nThe resident's question about publishing building condition data is classified as a request. I am now mapping the remaining fields: school name, address, system, and summary.\n\nThe parent's comment about wheelchair accessibility is classified as a concern. Both public comments lack school names and addresses.\n\nThe accessibility concern maps to the system \"Accessibility (entrances, toilets, routes)\". The vote is classified as a decision. A stray control character appears before some lines in the source text.\n\nThe control character is a formatting marker, not part of the actual sentences. I will exclude it from the quotes.\n\nThe summary should be a plain sentence attributed to the speaker, without adding facts not in the quote. The page number is 1. I will output only JSON, matching the schema exactly.",
+     "refusal": null
+    },
+    "finish_reason": "stop"
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 1954,
+   "completion_tokens": 196,
+   "total_tokens": 3977,
+   "prompt_tokens_details": {
+    "text_tokens": 1954,
+    "audio_tokens": 0,
+    "image_tokens": 0,
+    "cached_tokens": 1152
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 1827,
+    "audio_tokens": 0,
+    "accepted_prediction_tokens": 0,
+    "rejected_prediction_tokens": 0
+   },
+   "num_sources_used": 0,
+   "cost_in_usd_ticks": 143180000
+  },
+  "system_fingerprint": "fp_b507827d1c19f448",
+  "service_tier": "default"
+ }
+}

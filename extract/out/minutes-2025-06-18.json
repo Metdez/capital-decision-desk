@@ -1,0 +1,41 @@
+{
+ "first": {
+  "id": "5ad95887-75c4-9b7f-b312-cf089ab339c2",
+  "object": "chat.completion",
+  "created": 1796486911,
+  "model": "xai/grok-4.7",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": "{\"items\":[{\"kind\":\"concern\",\"page\":1,\"quote\":\"O'Bryant, John D. School of Mathematics & Science is enrolling well above its design capacity and is using modular classrooms.\",\"school_name\":\"O'Bryant, John D. School of Mathematics & Science\",\"address\":null,\"system\":null,\"summary\":\"Staff reported that O'Bryant, John D. School of Mathematics & Science is enrolling well above its design capacity and is using modular classrooms.\"},{\"kind\":\"concern\",\"page\":1,\"quote\":\"By contrast, Community Academy is under half full and has several major systems in poor condition.\",\"school_name\":\"Community Academy\",\"address\":null,\"system\":null,\"summary\":\"Staff reported that Community Academy is under half full and has several major systems in poor condition.\"},{\"kind\":\"request\",\"page\":1,\"quote\":\"A resident asked whether the district will publish building condition data.\",\"school_name\":null,\"address\":null,\"system\":null,\"summary\":\"A resident asked whether the district will publish building condition data.\"},{\"kind\":\"request\",\"page\":1,\"quote\":\"A parent asked when the play yard resurfacing will be scheduled.\",\"school_name\":null,\"address\":null,\"system\":\"Site paving, play areas & drainage\",\"summary\":\"A parent asked when the play yard resurfacing will be scheduled.\"}]}",
+     "reasoning_content": "Extracting the Boston School Committee Facilities and Capital Planning Subcommittee minutes into JSON using the specified schema.\n\nParsing the minutes into discrete items. Each item will be labeled as a concern, request, or decision. Paragraphs mentioning multiple schools will be split into separate entries per school. Boilerplate attendance and adjournment text will be excluded.\n\nNow mapping each item to the JSON schema fields. The quote must be copied exactly from the page with line breaks collapsed into spaces. School name, address, and system will be extracted directly from the text. Starting to parse the staff report.\n\nThe staff report paragraph naming both schools is being split into two separate entries. The first entry covers O'Bryant School of Mathematics & Science, quoting its enrollment and modular classroom situation. The type of item is being determined.\n\nO'Bryant School of Mathematics & Science is classified as a concern. The second entry covers Community Academy, with the exact quote including \"By contrast.\"\n\nCommunity Academy's entry will have a null system value because \"several major systems\" does not match a single listed system. The boilerplate about open work orders and the capital maintenance budget is being skipped.\n\nThe public comment items are being classified. The resident's question about publishing building condition data is a request with no school or system named. The parent's question about play yard resurfacing is also a request, mapped to site paving and drainage. The vote section is being evaluated as a decision.\n\nThe vote section is being dropped as a substantive point. No school addresses appear in the text, so the address field will be null for every entry.\n\nThe bullet character \u007f will be excluded from quotes. All entries are assigned page number 1.\n\nThe lead-in sentence \"Staff presented capacity data\" is being excluded from both quotes. The exact apostrophe and ampersand in O'Bryant's name will be preserved. Ready to produce the JSON.",
+     "refusal": null
+    },
+    "finish_reason": "stop"
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 1992,
+   "completion_tokens": 293,
+   "total_tokens": 4645,
+   "prompt_tokens_details": {
+    "text_tokens": 1992,
+    "audio_tokens": 0,
+    "image_tokens": 0,
+    "cached_tokens": 1152
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 2360,
+    "audio_tokens": 0,
+    "accepted_prediction_tokens": 0,
+    "rejected_prediction_tokens": 0
+   },
+   "num_sources_used": 0,
+   "cost_in_usd_ticks": 181740000
+  },
+  "system_fingerprint": "fp_b507827d1c19f448",
+  "service_tier": "default"
+ }
+}

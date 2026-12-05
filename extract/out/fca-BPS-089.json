@@ -1,0 +1,41 @@
+{
+ "first": {
+  "id": "0a1c00ed-9a91-9d1c-9764-2bf16cc59194",
+  "object": "chat.completion",
+  "created": 1796486721,
+  "model": "xai/grok-4.7",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": "{\"items\":[{\"system\":\"Roof\",\"page\":1,\"quote\":\"Roof 2008.0 3 Membrane blistering and open seams $124,000\",\"install_year\":2008,\"rating_raw\":\"3\",\"life_remaining_pct\":null,\"deficiency\":\"Membrane blistering and open seams\",\"repair_cost_usd\":124000,\"priority\":null},{\"system\":\"Exterior walls & masonry\",\"page\":1,\"quote\":\"Exterior walls & masonry 2010.0 3 Mortar loss and open joints on the the library elevation $291,000\",\"install_year\":2010,\"rating_raw\":\"3\",\"life_remaining_pct\":null,\"deficiency\":\"Mortar loss and open joints on the the library elevation\",\"repair_cost_usd\":291000,\"priority\":null},{\"system\":\"Windows & exterior doors\",\"page\":1,\"quote\":\"Windows & exterior doors 2001.0 2 $134,000\",\"install_year\":2001,\"rating_raw\":\"2\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":134000,\"priority\":null},{\"system\":\"Boiler / heating plant\",\"page\":1,\"quote\":\"Boiler / heating plant 1990.0 5 Burner controls obsolete; parts no longer available $598,000\",\"install_year\":1990,\"rating_raw\":\"5\",\"life_remaining_pct\":null,\"deficiency\":\"Burner controls obsolete; parts no longer available\",\"repair_cost_usd\":598000,\"priority\":null},{\"system\":\"Heating distribution (piping, radiators)\",\"page\":1,\"quote\":\"Heating distribution (piping, radiators) 2024.0 1 $0\",\"install_year\":2024,\"rating_raw\":\"1\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":0,\"priority\":null},{\"system\":\"Ventilation / air handling\",\"page\":1,\"quote\":\"Ventilation / air handling 2007.0 3 Air handler belt and bearing wear; low airflow $268,000\",\"install_year\":2007,\"rating_raw\":\"3\",\"life_remaining_pct\":null,\"deficiency\":\"Air handler belt and bearing wear; low airflow\",\"repair_cost_usd\":268000,\"priority\":null},{\"system\":\"Cooling\",\"page\":1,\"quote\":\"Cooling Not present 5 No cooling; classrooms exceed 85F in June $891,000\",\"install_year\":null,\"rating_raw\":\"5\",\"life_remaining_pct\":null,\"deficiency\":\"No cooling; classrooms exceed 85F in June\",\"repair_cost_usd\":891000,\"priority\":null},{\"system\":\"Controls / building automation\",\"page\":1,\"quote\":\"Controls / building automation 2019.0 2 $9,000\",\"install_year\":2019,\"rating_raw\":\"2\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":9000,\"priority\":null},{\"system\":\"Electrical service & distribution\",\"page\":1,\"quote\":\"Electrical service & distribution 2015.0 2 $34,000\",\"install_year\":2015,\"rating_raw\":\"2\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":34000,\"priority\":null},{\"system\":\"Lighting\",\"page\":1,\"quote\":\"Lighting 2011.0 2 $17,000\",\"install_year\":2011,\"rating_raw\":\"2\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":17000,\"priority\":null},{\"system\":\"Fire alarm & life safety\",\"page\":1,\"quote\":\"Fire alarm & life safety 2018.0 1 $0\",\"install_year\":2018,\"rating_raw\":\"1\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":0,\"priority\":null},{\"system\":\"Fire sprinklers\",\"page\":1,\"quote\":\"Fire sprinklers Not present 4 Partial coverage only (additions) $159,000\",\"install_year\":null,\"rating_raw\":\"4\",\"life_remaining_pct\":null,\"deficiency\":\"Partial coverage only (additions)\",\"repair_cost_usd\":159000,\"priority\":null},{\"system\":\"Toilets & plumbing fixtures\",\"page\":1,\"quote\":\"Toilets & plumbing fixtures 2000.0 2 $18,000\",\"install_year\":2000,\"rating_raw\":\"2\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":18000,\"priority\":null},{\"system\":\"Plumbing distribution\",\"page\":1,\"quote\":\"Plumbing distribution 2022.0 1 $0\",\"install_year\":2022,\"rating_raw\":\"1\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":0,\"priority\":null},{\"system\":\"Elevator / vertical access\",\"page\":1,\"quote\":\"Elevator / vertical access 2006.0 4 Elevator frequently out of service $95,000\",\"install_year\":2006,\"rating_raw\":\"4\",\"life_remaining_pct\":null,\"deficiency\":\"Elevator frequently out of service\",\"repair_cost_usd\":95000,\"priority\":null},{\"system\":\"Accessibility (entrances, toilets, routes)\",\"page\":1,\"quote\":\"Accessibility (entrances, toilets, routes) 2017.0 2 $12,000\",\"install_year\":2017,\"rating_raw\":\"2\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":12000,\"priority\":null},{\"system\":\"Secure entry\",\"page\":1,\"quote\":\"Secure entry 2008.0 2 $3,000\",\"install_year\":2008,\"rating_raw\":\"2\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":3000,\"priority\":null},{\"system\":\"Site paving, play areas & drainage\",\"page\":1,\"quote\":\"Site paving, play areas & drainage 2003.0 4 Fencing damaged at perimeter $110,000\",\"install_year\":2003,\"rating_raw\":\"4\",\"life_remaining_pct\":null,\"deficiency\":\"Fencing damaged at perimeter\",\"repair_cost_usd\":110000,\"priority\":null}]}",
+     "reasoning_content": "I will extract the Facility Condition Assessment into JSON.\n\nI am parsing the 18-row \"System conditions\" table. Each row will become one JSON item. The table lacks \"Life remaining\" and \"Priority\" columns, so those fields will be null. I have started extracting the first row for the Roof system.\n\nI have extracted the second through fourth rows. Exterior walls and masonry, windows and exterior doors, and boiler and heating plant each map to one JSON item. The first row is complete.\n\nThe fifth row covers heating distribution piping and radiators. The system name spans two lines. I will merge those lines into a single space-separated quote.\n\nThe heating distribution row is now complete. The system name matches the allowed value exactly.\n\nI extracted the ventilation and air handling row. It shows belt and bearing wear with low airflow.\n\nThe cooling row indicates no cooling system exists. Install year is null.\n\nControls and building automation, electrical service and distribution, lighting, fire alarm and life safety, toilets and plumbing fixtures, plumbing distribution, and elevator access are now extracted. Fire sprinklers has no install year.\n\nThe elevator row notes frequent out-of-service periods. Accessibility, secure entry, and site paving, play areas, and drainage are now extracted. All 18 rows are on page 1.\n\nI am finalizing the extracted values. Empty deficiency cells will be null. I am deciding whether $0 repair costs should be 0 or null.\n\n$0 repair costs will be 0, not null. Install years will be integers with null for \"Not present\". Quotes will use single spaces between cells and preserve exact text without paraphrasing or fixing typos.\n\nI will output only the JSON object with no surrounding text. All system names match the allowed enum values exactly.",
+     "refusal": null
+    },
+    "finish_reason": "stop"
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 2575,
+   "completion_tokens": 1404,
+   "total_tokens": 6548,
+   "prompt_tokens_details": {
+    "text_tokens": 2575,
+    "audio_tokens": 0,
+    "image_tokens": 0,
+    "cached_tokens": 1792
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 2569,
+    "audio_tokens": 0,
+    "accepted_prediction_tokens": 0,
+    "rejected_prediction_tokens": 0
+   },
+   "num_sources_used": 0,
+   "cost_in_usd_ticks": 263000000
+  },
+  "system_fingerprint": "fp_b507827d1c19f448",
+  "service_tier": "default"
+ }
+}

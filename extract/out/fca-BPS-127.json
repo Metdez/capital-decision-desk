@@ -1,0 +1,41 @@
+{
+ "first": {
+  "id": "c6acf0e3-acb1-40e5-a9b1-1be0de78404e",
+  "object": "chat.completion",
+  "created": 1796486802,
+  "model": "xai/grok-4.7",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": "{\"items\":[{\"system\":\"Roof\",\"page\":1,\"quote\":\"Roof 2002.0 3 Active leaks at the cafeteria; ceiling tiles stained below $681,000\",\"install_year\":2002,\"rating_raw\":\"3\",\"life_remaining_pct\":null,\"deficiency\":\"Active leaks at the cafeteria; ceiling tiles stained below\",\"repair_cost_usd\":681000,\"priority\":null},{\"system\":\"Exterior walls & masonry\",\"page\":1,\"quote\":\"Exterior walls & masonry 2003.0 2 $311,000\",\"install_year\":2003,\"rating_raw\":\"2\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":311000,\"priority\":null},{\"system\":\"Windows & exterior doors\",\"page\":1,\"quote\":\"Windows & exterior doors 2002.0 2 $644,000\",\"install_year\":2002,\"rating_raw\":\"2\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":644000,\"priority\":null},{\"system\":\"Boiler / heating plant\",\"page\":1,\"quote\":\"Boiler / heating plant 2002.0 3 Refractory deterioration; one of two boilers out of service $682,000\",\"install_year\":2002,\"rating_raw\":\"3\",\"life_remaining_pct\":null,\"deficiency\":\"Refractory deterioration; one of two boilers out of service\",\"repair_cost_usd\":682000,\"priority\":null},{\"system\":\"Heating distribution (piping, radiators)\",\"page\":1,\"quote\":\"Heating distribution (piping, radiators) 2002.0 2 $255,000\",\"install_year\":2002,\"rating_raw\":\"2\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":255000,\"priority\":null},{\"system\":\"Ventilation / air handling\",\"page\":1,\"quote\":\"Ventilation / air handling 2003.0 3 Unit ventilators past life; outside-air dampers fixed closed $1,155,000\",\"install_year\":2003,\"rating_raw\":\"3\",\"life_remaining_pct\":null,\"deficiency\":\"Unit ventilators past life; outside-air dampers fixed closed\",\"repair_cost_usd\":1155000,\"priority\":null},{\"system\":\"Cooling\",\"page\":1,\"quote\":\"Cooling 2016.0 3 Window AC units only in some rooms $1,163,000\",\"install_year\":2016,\"rating_raw\":\"3\",\"life_remaining_pct\":null,\"deficiency\":\"Window AC units only in some rooms\",\"repair_cost_usd\":1163000,\"priority\":null},{\"system\":\"Controls / building automation\",\"page\":1,\"quote\":\"Controls / building automation 2019.0 2 $57,000\",\"install_year\":2019,\"rating_raw\":\"2\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":57000,\"priority\":null},{\"system\":\"Electrical service & distribution\",\"page\":1,\"quote\":\"Electrical service & distribution 2006.0 2 $165,000\",\"install_year\":2006,\"rating_raw\":\"2\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":165000,\"priority\":null},{\"system\":\"Lighting\",\"page\":1,\"quote\":\"Lighting 2006.0 2 $89,000\",\"install_year\":2006,\"rating_raw\":\"2\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":89000,\"priority\":null},{\"system\":\"Fire alarm & life safety\",\"page\":1,\"quote\":\"Fire alarm & life safety 2002.0 3 Conventional alarm; zones not addressable $237,000\",\"install_year\":2002,\"rating_raw\":\"3\",\"life_remaining_pct\":null,\"deficiency\":\"Conventional alarm; zones not addressable\",\"repair_cost_usd\":237000,\"priority\":null},{\"system\":\"Fire sprinklers\",\"page\":1,\"quote\":\"Fire sprinklers 2002.0 2 $63,000\",\"install_year\":2002,\"rating_raw\":\"2\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":63000,\"priority\":null},{\"system\":\"Toilets & plumbing fixtures\",\"page\":1,\"quote\":\"Toilets & plumbing fixtures 2006.0 2 $77,000\",\"install_year\":2006,\"rating_raw\":\"2\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":77000,\"priority\":null},{\"system\":\"Plumbing distribution\",\"page\":1,\"quote\":\"Plumbing distribution 2002.0 3 Drain line backups in the auditorium $266,000\",\"install_year\":2002,\"rating_raw\":\"3\",\"life_remaining_pct\":null,\"deficiency\":\"Drain line backups in the auditorium\",\"repair_cost_usd\":266000,\"priority\":null},{\"system\":\"Elevator / vertical access\",\"page\":1,\"quote\":\"Elevator / vertical access 2002.0 4 Elevator frequently out of service $461,000\",\"install_year\":2002,\"rating_raw\":\"4\",\"life_remaining_pct\":null,\"deficiency\":\"Elevator frequently out of service\",\"repair_cost_usd\":461000,\"priority\":null},{\"system\":\"Accessibility (entrances, toilets, routes)\",\"page\":1,\"quote\":\"Accessibility (entrances, toilets, routes) 2002.0 2 $84,000\",\"install_year\":2002,\"rating_raw\":\"2\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":84000,\"priority\":null},{\"system\":\"Secure entry\",\"page\":1,\"quote\":\"Secure entry 2002.0 2 $17,000\",\"install_year\":2002,\"rating_raw\":\"2\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":17000,\"priority\":null},{\"system\":\"Site paving, play areas & drainage\",\"page\":1,\"quote\":\"Site paving, play areas & drainage 2006.0 2 $54,000\",\"install_year\":2006,\"rating_raw\":\"2\",\"life_remaining_pct\":null,\"deficiency\":null,\"repair_cost_usd\":54000,\"priority\":null}]}",
+     "reasoning_content": "Extracting the Facility Condition Assessment PDF into JSON.\n\nMapping 18 rows from the \"System conditions\" table. Some system names wrap across lines. Allowed systems include Roof, Heating, Ventilation, Electrical, and Fire Safety.\n\nThe table columns are System, Installed/Replaced, Rating, Observed Deficiency, and Estimated Repair Cost. Life remaining and priority are null. Empty deficiency cells map to null. Install year is parsed from the printed value.\n\nEach row will include the raw printed rating, repair cost in dollars, and an exact quote of the page text from system name through the last cell. Line breaks are replaced with single spaces.\n\nContinuing to extract the remaining rows from the system conditions table. The current batch covers heating distribution, ventilation, cooling, controls, electrical service, lighting, fire alarm and life safety, fire sprinklers, and plumbing fixtures.\n\nThe final five rows are now extracted: plumbing distribution, elevator, accessibility, secure entry, and site paving. Wrapped system names will be joined with single spaces.\n\nConfirmed the exact quote format for each row. For rows with no deficiency, the source text contains no blank line between the rating and cost cells, so the quote omits an extra space for the missing cell.\n\nConfirmed the site paving system name matches its enum. All rows will be page 1. Life remaining is null and repair costs are integers. Double-checked the first ten dollar amounts.\n\nConfirmed the table header is excluded. Key findings outside the table are ignored. Ready to output the JSON.",
+     "refusal": null
+    },
+    "finish_reason": "stop"
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 2595,
+   "completion_tokens": 1425,
+   "total_tokens": 7783,
+   "prompt_tokens_details": {
+    "text_tokens": 2595,
+    "audio_tokens": 0,
+    "image_tokens": 0,
+    "cached_tokens": 1792
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 3763,
+    "audio_tokens": 0,
+    "accepted_prediction_tokens": 0,
+    "rejected_prediction_tokens": 0
+   },
+   "num_sources_used": 0,
+   "cost_in_usd_ticks": 336300000
+  },
+  "system_fingerprint": "fp_b507827d1c19f448",
+  "service_tier": "default"
+ }
+}

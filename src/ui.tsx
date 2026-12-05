@@ -1,9 +1,10 @@
 // Small shared pieces: provenance badges, condition chips, citation chips, run cards, load states.
 import { createContext, useContext, useState, type ReactNode } from 'react'
-import { ApiError, actorId, decide, type ActionRun, type Citation, type DocCitation, type Meta, type Provenance } from './api'
+import { ApiError, actorId, decide, type ActionRun, type Citation, type Meta, type Provenance, type RowCitation } from './api'
+import type { Cite } from './Pdf'
 
 export const MetaCtx = createContext<Meta>({ actors: [], action_types: [], property_defs: [] })
-export const CiteCtx = createContext<(c: DocCitation) => void>(() => {})
+export const CiteCtx = createContext<(c: Cite) => void>(() => {})
 
 // shortcut: properties missing from property_def fall back to SIMULATED for *_sim columns, else DERIVED; data package should define them all.
 export function useProv() {
@@ -67,19 +68,31 @@ export function CiteChip({ c }: { c: Citation }) {
       </button>
     )
   return (
-    <span title={`${c.table} ${c.pk}`} className="inline-flex items-center gap-1 rounded border border-line bg-white px-1.5 text-[11px] leading-5 text-muted">
+    <button onClick={() => flashRow(c)} title={`Show ${c.table} ${c.pk} on this page`} className="inline-flex items-center gap-1 rounded border border-line bg-white px-1.5 text-[11px] leading-5 text-muted hover:border-accent">
       <span className="font-mono">{c.table}.{c.column}</span> = <span className="text-ink">{String(c.value ?? '—')}</span>
       <Prov p={c.provenance} />
-    </span>
+    </button>
   )
+}
+
+/** Row ids the building page puts on table rows so a row citation can find them. */
+export const rowId = (table: string, pk: string) => `cite-row:${table}:${pk}`
+
+/** Scroll to the cited row and highlight it briefly; no-op when that row is not on screen. */
+function flashRow(c: RowCitation) {
+  const el = document.getElementById(rowId(c.table, c.pk))
+  if (!el) return
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  el.classList.add('row-flash')
+  setTimeout(() => el.classList.remove('row-flash'), 1800)
 }
 
 export const Cites = ({ cs }: { cs?: Citation[] | null }) =>
   cs?.length ? <span className="inline-flex flex-wrap gap-1">{cs.map((c, i) => <CiteChip key={i} c={c} />)}</span> : null
 
-export function Card({ title, right, children, className = '' }: { title?: ReactNode; right?: ReactNode; children: ReactNode; className?: string }) {
+export function Card({ title, right, children, className = '', id }: { title?: ReactNode; right?: ReactNode; children: ReactNode; className?: string; id?: string }) {
   return (
-    <section className={`rounded-md border border-line bg-white ${className}`}>
+    <section id={id} className={`rounded-md border border-line bg-white ${className}`}>
       {title && (
         <header className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
           <h2 className="text-[13px] font-semibold text-ink">{title}</h2>

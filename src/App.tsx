@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useApi, type DocCitation, type Meta } from './api'
+import { useApi, type Meta } from './api'
+import CiteDrawer, { type Cite } from './Pdf'
 import { CiteCtx, MetaCtx } from './ui'
 import Desk from './Desk'
 import BuildingPage from './Building'
@@ -21,7 +22,7 @@ export default function App() {
   const [, page = '', id] = hash.split('/') // '#/b/BPS-049' -> ['#', 'b', 'BPS-049']
   const [actor, setActor] = useState(() => localStorage.getItem('actor_id') || 'director')
   const meta = useApi<Meta>('/api/meta')
-  const [cite, setCite] = useState<DocCitation | null>(null)
+  const [cite, setCite] = useState<Cite | null>(null)
   const [askOpen, setAskOpen] = useState(false)
   const buildingId = page === 'b' ? decodeURIComponent(id ?? '') : undefined
 
@@ -66,33 +67,9 @@ export default function App() {
           </main>
 
           {askOpen && <Ask key={buildingId ?? 'all'} buildingId={buildingId} onClose={() => setAskOpen(false)} />}
-          {cite && <CiteDrawer c={cite} onClose={() => setCite(null)} />}
+          {cite && <CiteDrawer key={`${cite.url}|${cite.page}|${cite.quote}`} c={cite} onClose={() => setCite(null)} />}
         </div>
       </CiteCtx.Provider>
     </MetaCtx.Provider>
-  )
-}
-
-function CiteDrawer({ c, onClose }: { c: DocCitation; onClose: () => void }) {
-  useEffect(() => {
-    const f = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    addEventListener('keydown', f)
-    return () => removeEventListener('keydown', f)
-  }, [onClose])
-  const src = `${c.url}#page=${c.page}`
-  return (
-    <aside role="dialog" aria-label="Source document" className="fixed inset-y-0 right-0 z-50 flex w-[min(720px,100vw)] flex-col border-l border-line bg-white shadow-2xl">
-      <header className="flex items-center gap-2 border-b border-line px-3 py-2">
-        <span className="font-semibold">{c.doc_id}</span>
-        <span className="text-muted">page {c.page}</span>
-        <a href={src} target="_blank" rel="noreferrer" className="ml-auto text-accent hover:underline">Open PDF</a>
-        <button onClick={onClose} aria-label="Close" className="rounded px-2 text-lg leading-none text-muted hover:text-ink">×</button>
-      </header>
-      <div className="border-b border-line bg-amber-50/50 p-3">
-        <p className="mb-1 text-[11px] font-semibold uppercase text-muted">Exact quote on this page</p>
-        <blockquote className="text-[14px]"><mark>{c.quote}</mark></blockquote>
-      </div>
-      <iframe key={src} src={src} title={`${c.doc_id} page ${c.page}`} className="flex-1" />
-    </aside>
   )
 }

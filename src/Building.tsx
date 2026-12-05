@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react'
+import { useContext, useState, type ReactNode } from 'react'
 import { api, parseClaims, useApi, type BriefReply, type BuildingDetail, type Claim, type Conflict, type ActionRun, type ProposeInput } from './api'
-import { Card, Cites, Cond, ErrorNote, Load, Pill, Prov, Rich, RunCard, V, money, num, useProv } from './ui'
+import { Card, CiteCtx, Cites, Cond, ErrorNote, Load, Pill, Prov, Rich, RunCard, V, money, num, rowId, useProv } from './ui'
 
 export default function BuildingPage({ id }: { id: string }) {
   const q = useApi<BuildingDetail>(`/api/buildings/${encodeURIComponent(id)}`)
@@ -139,7 +139,16 @@ function ConflictRow({ c, reload }: { c: Conflict; reload: () => void }) {
   )
 }
 
+// shortcut: no API route lists documents and rule cites carry no URL; these paths copy the `document` rows in data/evidence.sql. Swap for an API lookup if one is added.
+const ruleDocs: Record<string, string> = {
+  'reg-963cmr2': '/docs/PUBLIC_963_cmr_2_msba_regulations.pdf',
+  'guide-soi': '/docs/PUBLIC_msba_statement_of_interest_user_guide.pdf',
+  'guide-roundtable': '/docs/PUBLIC_msba_soi_process_roundtable_2025-01.pdf',
+  'guide-module3': '/docs/PUBLIC_msba_module3_feasibility.pdf',
+}
+
 function Msba({ d }: { d: BuildingDetail }) {
+  const open = useContext(CiteCtx)
   const m = d.msba
   return (
     <Card title="MSBA funding pathway" right={<span className="text-[11px] text-muted">Rules as code, each with its citation</span>}>
@@ -156,8 +165,10 @@ function Msba({ d }: { d: BuildingDetail }) {
                     </span>
                     <span className="font-medium">{r.rule}</span>
                     <span className="block text-muted">{r.detail}</span>
-                    {/* shortcut: rule cites carry doc_id + page but no URL, so they render as labels, not openable chips */}
-                    <span className="text-[11px] text-accent">§ {r.cite.label}{r.cite.page ? `, p. ${r.cite.page}` : ''}</span>
+                    {ruleDocs[r.cite.doc_id] && r.cite.page
+                      ? <button onClick={() => open({ type: 'doc', evidence_id: '', doc_id: r.cite.doc_id, page: r.cite.page!, quote: '', url: ruleDocs[r.cite.doc_id], label: r.cite.label })}
+                          className="text-left text-[11px] text-accent hover:underline">§ {r.cite.label}, p. {r.cite.page}</button>
+                      : <span className="text-[11px] text-muted">§ {r.cite.label}</span>}
                   </li>
                 ))}
               </ul>
@@ -182,7 +193,7 @@ function Systems({ d }: { d: BuildingDetail }) {
             <thead><tr><th>System</th>{h('Installed', 'install_year')}{h('Life', 'expected_life_yrs')}{h('Condition', 'condition')}{h('Deficiency', 'deficiency')}{h('Repair', 'repair_cost_usd')}{h('Replace', 'replacement_cost_usd')}{h('Urgency', 'urgency')}<th>Basis</th></tr></thead>
             <tbody>
               {d.systems.map((s) => (
-                <tr key={s.system} className={conflicted.has(s.system) ? 'bg-red-50/60' : ''}>
+                <tr key={s.system} id={rowId('building_system', `${s.building_id}/${s.system}`)} className={conflicted.has(s.system) ? 'bg-red-50/60' : ''}>
                   <td className="min-w-[170px] font-medium">{s.system}{conflicted.has(s.system) && <span className="ml-1 text-[11px] text-red-700">conflict</span>}</td>
                   <td>{s.install_year}</td>
                   <td>{s.expected_life_yrs}</td>
@@ -305,7 +316,7 @@ function WorkOrders({ d }: { d: BuildingDetail }) {
   const max = Math.max(1, ...(w?.by_trade ?? []).map((t) => t.n))
   if (!w) return null
   return (
-    <Card title={<>Work orders <Prov p={p} /></>}>
+    <Card id={rowId('work_order', d.building.building_id!)} title={<>Work orders <Prov p={p} /></>}>
       <div className="mb-2 flex gap-4">
         <div><p className="text-[11px] text-muted">Total</p><p className="text-[16px] font-semibold">{num(w.total)}</p></div>
         <div><p className="text-[11px] text-muted">Open</p><p className="text-[16px] font-semibold">{num(w.open)}</p></div>

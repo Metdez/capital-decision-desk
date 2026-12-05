@@ -1,178 +1,227 @@
-import { useMemo, useState, type ReactNode } from 'react'
-import { useApi, type BuildingRow, type Fact, type MsbaCheck } from './api'
-import { Card, Load, Pill, Prov, V, money, num, useProv } from './ui'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { api, useApi, type BuildingRow, type Conflict, type Fact, type MsbaCheck, type Provenance } from './api'
+import { Card, Icon, Load, Pill, Prov, V, money, num, useProv } from './ui'
+
+const kindLabel: Record<string, string> = {
+  doc_vs_table: 'consultant report vs systems table',
+  workorders_vs_doc: 'work orders vs consultant report',
+  request_vs_rules: 'committee request vs MSBA rules',
+}
+
+/** MSBA checks for a handful of buildings (one request each); missing ones stay missing. */
+function useMsba(ids: string[]) {
+  const key = ids.join(',')
+  const [m, setM] = useState<Record<string, MsbaCheck>>({})
+  useEffect(() => {
+    let live = true
+    Promise.allSettled(key.split(',').filter(Boolean).map((id) => api<MsbaCheck>(`/api/msba/${id}`))).then((rs) => {
+      if (live) setM(Object.fromEntries(rs.flatMap((r) => (r.status === 'fulfilled' ? [[r.value.building_id, r.value]] : []))))
+    })
+    return () => { live = false }
+  }, [key])
+  return m
+}
 
 export default function Desk() {
-  const q = useApi<BuildingRow[]>('/api/buildings')
+  const b = useApi<BuildingRow[]>('/api/buildings')
+  const c = useApi<Conflict[]>('/api/conflicts')
+  const f = useApi<Fact[]>('/api/facts')
+  const rows = b.data ?? []
+  // MSBA is checked for the featured buildings and any building whose sources disagree (one call each, not 141)
+  const checkIds = rows.filter((r) => r.featured || (r.conflict_count ?? 0) > 0).map((r) => r.building_id)
+  const msba = useMsba(checkIds)
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1fr_340px]">
-        <div>
-          <h1 className="mb-2 text-[15px] font-semibold">Featured buildings — where the sources disagree</h1>
-          <Load q={q} empty={(d) => d.length === 0}>
-            {(rows) => (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {rows.filter((r) => r.featured).map((r) => <Featured key={r.building_id} b={r} />)}
-              </div>
-            )}
-          </Load>
-        </div>
-        <Facts />
-      </div>
+      <Load q={b}>{(rows) => <Headline rows={rows} conflicts={c.data} />}</Load>
+      <Kpis rows={b.data} conflicts={c.data} facts={f.data} msba={msba} />
+      {f.data && f.data.length > 0 && <FactList facts={f.data} />}
       <Card title="All BPS buildings">
-        <Load q={q} empty={(d) => d.length === 0}>{(rows) => <BuildingTable rows={rows} />}</Load>
+        <Load q={b} empty={(d) => d.length === 0}>{(rows) => <BuildingTable rows={rows} msba={msba} />}</Load>
       </Card>
     </div>
   )
 }
 
-function Featured({ b }: { b: BuildingRow }) {
-  const prov = useProv()
-  const msba = useApi<MsbaCheck>(`/api/msba/${b.building_id}`)
-  const pct = b.enrollment_sy2026 && b.design_capacity_sim ? Math.round((100 * b.enrollment_sy2026) / b.design_capacity_sim) : null
+function Headline({ rows, conflicts }: { rows: BuildingRow[]; conflicts?: Conflict[] }) {
+  const n = rows.filter((r) => (r.conflict_count ?? 0) > 0).length
+  const kinds = [...new Set((conflicts ?? []).map((x) => x.kind))].map((k) => [k, conflicts!.filter((x) => x.kind === k).length] as const)
   return (
-    <a href={`#/b/${b.building_id}`} className="block rounded-md border border-line bg-white p-3 hover:border-accent">
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="font-semibold">{b.name}</span>
-        <span className="font-mono text-[11px] text-muted">{b.building_id}</span>
-      </div>
-      <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[12px]">
-        <dt className="text-muted">Built</dt><dd><V p={prov('building', 'year_built')}>{b.year_built}</V></dd>
-        <dt className="text-muted">Enrolled / capacity</dt>
-        <dd className="flex flex-wrap gap-1">
-          <V p={prov('building', 'enrollment_sy2026')}>{num(b.enrollment_sy2026)}</V>/
-          <V p={prov('building', 'design_capacity_sim')}>{num(b.design_capacity_sim)}</V>
-          {pct != null && <span className={pct > 115 || pct < 60 ? 'font-semibold text-red-700' : ''}>{pct}%</span>}
-        </dd>
-        <dt className="text-muted">Conflicts</dt>
-        <dd><V p="DERIVED"><span className={b.conflict_count ? 'font-semibold text-red-700' : ''}>{b.conflict_count ?? 0}</span></V></dd>
-        <dt className="text-muted">Critical systems</dt><dd><V p="DERIVED">{b.critical_systems ?? 0}</V></dd>
-      </dl>
-      <div className="mt-2 border-t border-line pt-2 text-[12px]">
-        <span className="text-muted">MSBA: </span>
-        {msba.data ? (
-          <span className="inline-flex flex-wrap gap-1">
-            {msba.data.pathways.map((p) => <span key={p.program}>{p.program} <Pill s={p.verdict} /></span>)}
+    <div>
+      <h1 className="text-[22px] font-semibold tracking-tight">
+        {n ? `${n} building${n > 1 ? 's' : ''} need${n > 1 ? '' : 's'} a decision before the School Committee` : 'No building has conflicting sources right now'}
+      </h1>
+      <p className="mt-0.5 text-muted">{n ? 'Their sources disagree. Open one to see each side, cited to the page.' : 'Every building’s documents agree with the tables the desk loaded.'}</p>
+      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px]">
+        {kinds.map(([k, xs]) => (
+          <span key={k} className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 leading-6 text-red-800">
+            <span className="h-1.5 w-1.5 rounded-full bg-red-600" />{xs} {kindLabel[k] ?? k.replaceAll('_', ' ')}
           </span>
-        ) : <span className="text-muted">{msba.error ? 'not available yet' : 'checking…'}</span>}
+        ))}
+        <span className="inline-flex items-center gap-1 text-[11px] text-muted"><Prov p="SIMULATED" /> condition reports, minutes, systems table and work orders are organizer-simulated, not real BPS records</span>
       </div>
-    </a>
+    </div>
   )
 }
 
-function Facts() {
-  const q = useApi<Fact[]>('/api/facts')
-  const fmt = (f: Fact) =>
-    f.value_text ?? (f.value_num == null ? '—' : /usd|\$|budget|cost|dollar/i.test(f.fact_id + f.label) ? money(f.value_num) : num(f.value_num))
-  const list = (facts: Fact[]) => (
-    <ul className="space-y-2">
-      {facts.map((f) => (
-        <li key={f.fact_id}>
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-muted">{f.label}</span>
-            <V p={f.provenance}><span className="whitespace-nowrap text-[14px] font-semibold">{fmt(f)}</span></V>
-          </div>
-          {(f.note || f.source) && <p className="text-[11px] text-muted">{f.note}{f.note && f.source ? ' · ' : ''}{f.source}</p>}
-        </li>
-      ))}
-    </ul>
-  )
+function Kpi({ label, children, sub, p }: { label: string; children: ReactNode; sub?: ReactNode; p?: Provenance }) {
   return (
-    <Card title="Capital plan, corrected">
-      <Load q={q} empty={(d) => d.length === 0}>
-        {(facts) => {
-          // headline = the FY27 capital plan facts; everything else stays one click away
-          const head = facts.filter((f) => f.fact_id.startsWith('capital_fy27')).sort((a, b) => Number(b.fact_id.includes('raw')) - Number(a.fact_id.includes('raw')))
-          const rest = facts.filter((f) => !f.fact_id.startsWith('capital_fy27'))
-          return (
-            <>
-              {list(head.length ? head : facts)}
-              {head.length > 0 && rest.length > 0 && (
-                <details className="mt-3 border-t border-line pt-2">
-                  <summary className="cursor-pointer text-accent">{rest.length} more numbers checked against the sources</summary>
-                  <div className="mt-2">{list(rest)}</div>
-                </details>
-              )}
-            </>
-          )
-        }}
-      </Load>
-    </Card>
+    <div className="min-w-0 px-4 py-3">
+      <p className="flex items-center gap-1 text-[11px] font-medium text-muted">{label} <Prov p={p} /></p>
+      <p className="mt-0.5 text-[22px] font-semibold tabular-nums leading-tight">{children ?? <span className="text-muted">—</span>}</p>
+      {sub && <p className="mt-0.5 text-[11px] text-muted">{sub}</p>}
+    </div>
   )
 }
 
-type Col = { k: keyof BuildingRow; label: string; fmt?: (r: BuildingRow) => ReactNode }
+function Kpis({ rows, conflicts, facts, msba }: { rows?: BuildingRow[]; conflicts?: Conflict[]; facts?: Fact[]; msba: Record<string, MsbaCheck> }) {
+  const prov = useProv()
+  const fact = (id: string) => facts?.find((x) => x.fact_id === id)
+  const raw = fact('capital_fy27_bps_raw_total'), dedup = fact('capital_fy27_bps_dedup_total')
+  const rawRows = fact('capital_fy27_bps_raw_rows'), projects = fact('capital_fy27_bps_projects')
+  const open = rows?.reduce((s, r) => s + (r.open_work_orders ?? 0), 0)
+  const verdicts = Object.values(msba).flatMap((m) => m.pathways)
+  const human = verdicts.filter((p) => p.verdict === 'needs_human').length
+  return (
+    <div className="grid grid-cols-2 divide-line rounded-md border border-line bg-white md:grid-cols-5 md:divide-x">
+      <Kpi label="Buildings" p="DERIVED" sub={rows && `${rows.filter((r) => r.featured).length} featured for this exercise`}>{rows && num(rows.length)}</Kpi>
+      <Kpi label="FY27 capital plan, counted once" p={dedup?.provenance}
+        sub={raw && <>published sum <span className="line-through">{money(raw.value_num)}</span> <Prov p={raw.provenance} />{rawRows && projects && <> · {rawRows.value_num} rows → {projects.value_num} projects</>}</>}>
+        {dedup ? money(dedup.value_num) : facts && <span className="text-[13px] font-normal text-muted">not in /api/facts</span>}
+      </Kpi>
+      <Kpi label="Open work orders" p={prov('work_order', 'status')} sub={rows && `across ${rows.filter((r) => (r.open_work_orders ?? 0) > 0).length} buildings`}>{open != null && num(open)}</Kpi>
+      <Kpi label="Source conflicts" p="DERIVED" sub={conflicts && `${conflicts.filter((x) => x.kind === 'doc_vs_table').length} report vs systems table`}>
+        {conflicts && <span className={conflicts.length ? 'text-red-700' : ''}>{conflicts.length}</span>}
+      </Kpi>
+      <Kpi label="MSBA calls that need a person" p="DERIVED" sub={verdicts.length ? `of ${verdicts.length} pathway checks on ${Object.keys(msba).length} buildings` : undefined}>
+        {verdicts.length ? <span className="text-amber-800">{human}</span> : null}
+      </Kpi>
+    </div>
+  )
+}
+
+function FactList({ facts }: { facts: Fact[] }) {
+  const fmt = (f: Fact) =>
+    f.value_text ?? (f.value_num == null ? null : /usd|total|budget|cost/i.test(f.fact_id) ? money(f.value_num) : num(f.value_num))
+  return (
+    <details className="rounded-md border border-line bg-white px-3 py-2">
+      <summary className="cursor-pointer text-accent">{facts.length} numbers the desk checked against the sources</summary>
+      <table className="dense mt-2">
+        <thead><tr><th>Number</th><th className="text-right">Value</th><th>Source</th><th>Note</th></tr></thead>
+        <tbody>
+          {facts.map((f) => (
+            <tr key={f.fact_id}>
+              <td>{f.label}</td>
+              <td className="whitespace-nowrap text-right font-semibold"><V p={f.provenance}>{fmt(f)}</V></td>
+              <td className="text-[11px] text-muted">{f.source}</td>
+              <td className="text-[11px] text-muted">{f.note}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </details>
+  )
+}
+
+type Col = { k: keyof BuildingRow; label: string; fmt?: (r: BuildingRow) => ReactNode; p?: Provenance | 'col' }
 const cols: Col[] = [
-  { k: 'building_id', label: 'ID' },
-  { k: 'name', label: 'Name' },
-  { k: 'neighborhood', label: 'Neighborhood' },
-  { k: 'typology', label: 'Type' },
-  { k: 'year_built', label: 'Built' },
-  { k: 'enrollment_sy2026', label: 'Enrolled', fmt: (r) => num(r.enrollment_sy2026) },
-  { k: 'design_capacity_sim', label: 'Capacity', fmt: (r) => num(r.design_capacity_sim) },
-  { k: 'fci_sim', label: 'FCI', fmt: (r) => r.fci_sim?.toFixed(2) },
-  { k: 'condition_2015', label: 'Cond. 2015' },
-  { k: 'conflict_count', label: 'Conflicts' },
-  { k: 'critical_systems', label: 'Critical' },
-  { k: 'open_work_orders', label: 'Open WOs' },
-  { k: 'capital_fy27_usd', label: 'FY27 capital', fmt: (r) => money(r.capital_fy27_usd) },
+  { k: 'neighborhood', label: 'Neighborhood', p: 'col' },
+  { k: 'typology', label: 'Type', p: 'col' },
+  { k: 'year_built', label: 'Built', p: 'col' },
+  { k: 'enrollment_sy2026', label: 'Enrolled', fmt: (r) => num(r.enrollment_sy2026), p: 'col' },
+  { k: 'design_capacity_sim', label: 'Capacity', fmt: (r) => num(r.design_capacity_sim), p: 'col' },
+  { k: 'fci_sim', label: 'FCI', fmt: (r) => r.fci_sim?.toFixed(2), p: 'col' },
+  { k: 'conflict_count', label: 'Conflicts', p: 'DERIVED' },
+  { k: 'open_work_orders', label: 'Open WOs', p: 'SIMULATED' },
+  { k: 'capital_fy27_usd', label: 'FY27 capital', fmt: (r) => money(r.capital_fy27_usd), p: 'DERIVED' },
 ]
 
-function BuildingTable({ rows }: { rows: BuildingRow[] }) {
+const chips: [string, string, (r: BuildingRow) => boolean][] = [
+  ['all', 'All', () => true],
+  ['conflict', 'Sources disagree', (r) => (r.conflict_count ?? 0) > 0],
+  ['featured', 'Featured', (r) => !!r.featured],
+  ['over', 'Over capacity', (r) => r.enrollment_sy2026 != null && r.design_capacity_sim != null && r.enrollment_sy2026 > r.design_capacity_sim],
+]
+
+function BuildingTable({ rows, msba }: { rows: BuildingRow[]; msba: Record<string, MsbaCheck> }) {
   const prov = useProv()
-  const [sort, setSort] = useState<{ k: keyof BuildingRow; dir: 1 | -1 }>({ k: 'conflict_count', dir: -1 })
+  const [sort, setSort] = useState<{ k: keyof BuildingRow; dir: 1 | -1 } | null>(null)
   const [text, setText] = useState('')
-  const [onlyConflicts, setOnlyConflicts] = useState(false)
+  const [chip, setChip] = useState('all')
   const shown = useMemo(() => {
     const t = text.toLowerCase()
+    const test = chips.find((c) => c[0] === chip)![2]
     return rows
-      .filter((r) => !t || [r.building_id, r.name, r.neighborhood, r.typology].some((v) => v?.toLowerCase().includes(t)))
-      .filter((r) => !onlyConflicts || (r.conflict_count ?? 0) > 0)
+      .filter((r) => test(r) && (!t || [r.building_id, r.name, r.neighborhood, r.typology].some((v) => v?.toLowerCase().includes(t))))
       .sort((a, b) => {
+        // default: buildings whose sources disagree first, then featured
+        if (!sort) return (b.conflict_count ?? 0) - (a.conflict_count ?? 0) || b.featured - a.featured
         const x = a[sort.k], y = b[sort.k]
         if (x == null) return 1
         if (y == null) return -1
         return (x < y ? -1 : x > y ? 1 : 0) * sort.dir
       })
-  }, [rows, text, onlyConflicts, sort])
-  // derived columns are computed by the API; everything else takes its provenance from property_def
-  const colProv = (k: string) => (['conflict_count', 'critical_systems', 'open_work_orders', 'capital_fy27_usd'].includes(k) ? 'DERIVED' : prov('building', k))
+  }, [rows, text, chip, sort])
+  const th = (k: keyof BuildingRow, label: string, p?: Provenance) => (
+    <th key={k} aria-sort={sort?.k === k ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}>
+      <button onClick={() => setSort((s) => ({ k, dir: s?.k === k ? (-s.dir as 1 | -1) : -1 }))} className="inline-flex items-center gap-1 hover:text-ink">
+        {label}{sort?.k === k ? (sort.dir === 1 ? ' ▲' : ' ▼') : ''}
+      </button>{' '}<Prov p={p} />
+    </th>
+  )
   return (
     <>
-      <div className="mb-2 flex items-center gap-3">
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Filter by name, ID, neighborhood…" aria-label="Filter buildings"
-          className="h-7 w-72 rounded border border-line px-2" />
-        <label className="flex items-center gap-1"><input type="checkbox" checked={onlyConflicts} onChange={(e) => setOnlyConflicts(e.target.checked)} /> Only with conflicts</label>
-        <span className="ml-auto text-muted">{shown.length} of {rows.length}</span>
+      <div className="mb-2 flex flex-wrap items-center gap-1.5">
+        {chips.map(([id, label, test]) => (
+          <button key={id} onClick={() => setChip(id)} aria-pressed={chip === id}
+            className={`h-7 rounded-full border px-3 text-[12px] ${chip === id ? 'border-accent bg-blue-50 font-medium text-accent' : 'border-line text-muted hover:text-ink'}`}>
+            {label} <span className="tabular-nums">{rows.filter(test).length}</span>
+          </button>
+        ))}
+        <label className="ml-auto flex h-7 w-72 items-center gap-1.5 rounded border border-line px-2 text-muted">
+          <Icon n="search" />
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Search name, ID, neighborhood" aria-label="Search buildings"
+            className="h-full min-w-0 flex-1 bg-transparent text-ink outline-none" />
+        </label>
       </div>
       <div className="overflow-x-auto">
         <table className="dense">
           <thead>
             <tr>
-              {cols.map((c) => (
-                <th key={c.k} aria-sort={sort.k === c.k ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}>
-                  <button onClick={() => setSort((s) => ({ k: c.k, dir: s.k === c.k ? (-s.dir as 1 | -1) : -1 }))} className="inline-flex items-center gap-1 hover:text-ink">
-                    {c.label}{sort.k === c.k ? (sort.dir === 1 ? ' ▲' : ' ▼') : ''}
-                  </button>{' '}
-                  {c.k !== 'building_id' && c.k !== 'name' && <Prov p={colProv(c.k)} />}
-                </th>
-              ))}
+              <th>Status</th>
+              {th('name', 'Building')}
+              {cols.map((c) => th(c.k, c.label, c.p === 'col' ? prov('building', c.k) : c.p))}
+              <th>MSBA Accelerated Repair</th>
             </tr>
           </thead>
           <tbody>
-            {shown.map((r) => (
-              <tr key={r.building_id} className={r.featured ? 'bg-blue-50/40' : ''}>
-                {cols.map((c) => (
-                  <td key={c.k} className={c.k === 'building_id' ? 'whitespace-nowrap font-mono text-[11px]' : c.k === 'name' ? 'min-w-[200px]' : ''}>
-                    {c.k === 'name' ? <a href={`#/b/${r.building_id}`} className="text-accent hover:underline">{r.name}</a>
-                      : c.k === 'conflict_count' && r.conflict_count ? <span className="font-semibold text-red-700">{r.conflict_count}</span>
-                      : c.fmt ? c.fmt(r) : String(r[c.k] ?? '')}
+            {shown.map((r) => {
+              const conflicted = (r.conflict_count ?? 0) > 0
+              const ar = msba[r.building_id]?.pathways.find((p) => p.program === 'Accelerated Repair')
+              return (
+                <tr key={r.building_id} className={conflicted ? 'bg-red-50/50' : ''}>
+                  <td className="whitespace-nowrap">
+                    {conflicted
+                      ? <span className="inline-flex items-center gap-1.5 text-red-800"><span className="h-2 w-2 rounded-full bg-red-600" />Sources disagree</span>
+                      : <span className="inline-flex items-center gap-1.5 text-muted"><span className="h-2 w-2 rounded-full bg-slate-300" />No conflict</span>}
                   </td>
-                ))}
-              </tr>
-            ))}
+                  <td className="min-w-[220px]">
+                    <a href={`#/b/${r.building_id}`} className="font-medium text-accent hover:underline">{r.name ?? r.building_id}</a>
+                    <span className="ml-1.5 whitespace-nowrap font-mono text-[11px] text-muted">{r.building_id}</span>
+                    {!!r.featured && <span className="ml-1.5 rounded border border-line px-1 text-[10px] text-muted">featured</span>}
+                  </td>
+                  {cols.map((c) => (
+                    <td key={c.k} className={c.k === 'neighborhood' || c.k === 'typology' ? 'whitespace-nowrap text-muted' : ''}>
+                      {c.k === 'conflict_count' && conflicted ? <span className="font-semibold text-red-700">{r.conflict_count}</span>
+                        : c.fmt ? c.fmt(r) : r[c.k] == null ? '' : String(r[c.k])}
+                    </td>
+                  ))}
+                  <td>{ar ? <Pill s={ar.verdict} /> : <span className="text-[11px] text-muted">not checked</span>}</td>
+                </tr>
+              )
+            })}
           </tbody>
         </table>
+        {shown.length === 0 && <p className="py-4 text-center text-muted">No buildings match.</p>}
       </div>
     </>
   )

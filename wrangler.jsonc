@@ -1,0 +1,25 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "capital-desk",
+	"main": "worker/index.ts",
+	"compatibility_date": "2026-12-01",
+	"compatibility_flags": ["nodejs_compat"],
+	"assets": {
+		"not_found_handling": "single-page-application",
+		"run_worker_first": ["/api/*"]
+	},
+	"observability": { "enabled": true },
+	"upload_source_maps": true,
+	// remote: true so local dev and every build agent share the one real D1 database
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "capital-desk",
+			"database_id": "cb9ce1ca-9e68-4275-9805-da21ee590102",
+			"migrations_dir": "migrations",
+			"remote": true
+		}
+	],
+	"ai": { "binding": "AI", "remote": true },
+	"vars": { "MODEL": "xai/grok-4.7", "FALLBACK_MODEL": "@cf/openai/gpt-oss-120b" }
+}

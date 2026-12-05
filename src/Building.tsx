@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { api, parseClaims, useApi, type BriefReply, type BuildingDetail, type Claim, type Conflict, type ActionRun, type ProposeInput } from './api'
-import { Card, Cites, Cond, ErrorNote, Load, Pill, Prov, RunCard, V, money, num, useProv } from './ui'
+import { Card, Cites, Cond, ErrorNote, Load, Pill, Prov, Rich, RunCard, V, money, num, useProv } from './ui'
 
 export default function BuildingPage({ id }: { id: string }) {
   const q = useApi<BuildingDetail>(`/api/buildings/${encodeURIComponent(id)}`)
@@ -183,7 +183,7 @@ function Systems({ d }: { d: BuildingDetail }) {
             <tbody>
               {d.systems.map((s) => (
                 <tr key={s.system} className={conflicted.has(s.system) ? 'bg-red-50/60' : ''}>
-                  <td className="font-medium">{s.system}{conflicted.has(s.system) && <span className="ml-1 text-[11px] text-red-700">conflict</span>}</td>
+                  <td className="min-w-[170px] font-medium">{s.system}{conflicted.has(s.system) && <span className="ml-1 text-[11px] text-red-700">conflict</span>}</td>
                   <td>{s.install_year}</td>
                   <td>{s.expected_life_yrs}</td>
                   <td><Cond c={s.condition} /></td>
@@ -228,12 +228,12 @@ function Findings({ d }: { d: BuildingDetail }) {
 }
 
 function ClaimList({ claims, body }: { claims: Claim[]; body: string }) {
-  if (!claims.length) return <p className="whitespace-pre-wrap">{body}</p>
+  if (!claims.length) return <Rich text={body} />
   return (
     <ol className="space-y-1.5">
       {claims.map((c, i) => (
         <li key={i} className="flex flex-wrap items-baseline gap-1.5">
-          <Prov p={c.provenance} /> <span>{c.text}</span> <Cites cs={c.citations} />
+          <Prov p={c.provenance} /> <Rich text={c.text} /> <Cites cs={c.citations} />
         </li>
       ))}
     </ol>
@@ -263,7 +263,7 @@ function Briefs({ d, reload }: { d: BuildingDetail; reload: () => void }) {
         <button disabled={!!busy} onClick={() => draft('family')} className="h-7 rounded border border-ai/50 bg-violet-50 px-2 text-ai disabled:opacity-50">Draft family version</button>
       </div>
     }>
-      {busy && <p className="mb-2 text-ai">Desk AI (Grok) is drafting the {busy} brief from the evidence… this can take ~20 seconds.</p>}
+      {busy && <p className="mb-2 text-ai">Desk AI (Grok) is drafting the {busy} brief from the evidence… this can take up to a minute.</p>}
       {err && <ErrorNote e={err} />}
       {all.length === 0 && !busy && <p className="text-muted">No briefs yet. Drafts are AI-written, every sentence tagged PUBLIC / DERIVED / SIMULATED, and need human approval before use.</p>}
       <div className="space-y-3">
@@ -377,7 +377,7 @@ function Enrollment({ d }: { d: BuildingDetail }) {
   return (
     <Card title={<>Enrollment <Prov p={prov('enrollment', 'total')} /></>}>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px]">
-        {d.enrollment.map((e) => <span key={e.sy}><span className="text-muted">SY{e.sy}</span> {num(e.total)}</span>)}
+        {d.enrollment.slice(-6).map((e) => <span key={e.sy}><span className="text-muted">SY{e.sy}</span> {num(e.total)}</span>)}
       </div>
       {d.projection.length > 0 && (
         <p className="mt-1 text-[12px]"><span className="text-muted">Projected <Prov p={prov('enrollment_projection', 'projected')} />:</span>{' '}

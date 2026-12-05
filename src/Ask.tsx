@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api, type ChatReply } from './api'
-import { Cites, ErrorNote } from './ui'
+import { Cites, ErrorNote, Rich } from './ui'
 
 const prompts: Record<string, string[]> = {
   'BPS-049': ['When was the roof really installed, and does it matter for MSBA Accelerated Repair?', 'Draft one paragraph for the committee on the roof.'],
@@ -54,7 +54,7 @@ export default function Ask({ buildingId, onClose }: { buildingId?: string; onCl
           <p key={i} className="ml-8 rounded bg-slate-100 px-2 py-1">{m.content}</p>
         ) : (
           <div key={i} className="rounded border border-l-4 border-line border-l-ai p-2">
-            {m.error ? <ErrorNote e={m.error} /> : <p className="whitespace-pre-wrap">{m.content}</p>}
+            {m.error ? <ErrorNote e={m.error} /> : <Rich text={m.content} />}
             {m.reply && <ReplyMeta r={m.reply} />}
           </div>
         ))}

@@ -163,7 +163,7 @@ function BuildingTable({ rows }: { rows: BuildingRow[] }) {
             {shown.map((r) => (
               <tr key={r.building_id} className={r.featured ? 'bg-blue-50/40' : ''}>
                 {cols.map((c) => (
-                  <td key={c.k} className={c.k === 'building_id' ? 'font-mono text-[11px]' : ''}>
+                  <td key={c.k} className={c.k === 'building_id' ? 'whitespace-nowrap font-mono text-[11px]' : c.k === 'name' ? 'min-w-[200px]' : ''}>
                     {c.k === 'name' ? <a href={`#/b/${r.building_id}`} className="text-accent hover:underline">{r.name}</a>
                       : c.k === 'conflict_count' && r.conflict_count ? <span className="font-semibold text-red-700">{r.conflict_count}</span>
                       : c.fmt ? c.fmt(r) : String(r[c.k] ?? '')}

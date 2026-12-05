@@ -218,3 +218,17 @@ export function RunCard({ run, onDone }: { run: ActionRun; onDone: () => void })
     </div>
   )
 }
+
+/** Model text: **bold** and [[table:pk:col]] citation markers rendered inline; everything else plain. */
+export function Rich({ text }: { text: string }) {
+  let n = 0
+  return (
+    <p className="whitespace-pre-wrap">
+      {text.split(/(\*\*[^*]+\*\*|\[\[[^\]]+\]\])/).map((part, i) =>
+        part.startsWith('**') && part.endsWith('**') ? <b key={i}>{part.slice(2, -2)}</b>
+          : part.startsWith('[[') ? <sup key={i} title={part.slice(2, -2)} className="cursor-help text-accent">[{++n}]</sup>
+          : part,
+      )}
+    </p>
+  )
+}

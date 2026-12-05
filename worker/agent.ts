@@ -1,4 +1,4 @@
-import { callLlm, type Msg } from './llm'
+import { callLlm, parseJson, type Msg } from './llm'
 import { checkMsba } from './rules'
 import { proposeAction } from './actions'
 
@@ -43,11 +43,16 @@ interface Ctx { env: Env; seen: Seen; prov: Map<string, Provenance>; user: strin
 function rows(ctx: Ctx, table: string, pk: (r: Row) => string, list: Row[]): Row[] {
   return list.map((r) => {
     const ref = `${table}:${pk(r)}`
+    let first: Citation | undefined
     for (const [col, v] of Object.entries(r)) {
       if (v !== null && typeof v === 'object') continue
       const provenance = ctx.prov.get(`${table}.${col}`) ?? (r.provenance as Provenance | undefined) ?? TABLE_PROV[table] ?? 'PUBLIC'
-      ctx.seen.set(`${ref}:${col}`, { type: 'row', table, pk: pk(r), column: col, value: v as string | number | null, provenance })
+      const c: Citation = { type: 'row', table, pk: pk(r), column: col, value: v as string | number | null, provenance }
+      ctx.seen.set(`${ref}:${col}`, c)
+      first ??= c
     }
+    // models also cite a whole row by its bare _ref; point that at its verdict (msba) or first column
+    if (first) ctx.seen.set(ref, ctx.seen.get(`${ref}:verdict`) ?? first)
     return { _ref: ref, ...r }
   })
 }
@@ -177,12 +182,14 @@ async function newCtx(env: Env, req: Request): Promise<Ctx> {
 const SYSTEM = `You support a Boston Public Schools facilities director preparing for a School Committee meeting.
 Be brief. Use the tools; never answer from memory. Every number or fact must carry a citation marker right after it:
 - a document quote: [[<evidence_id>]]
-- a table value: [[<_ref>:<column>]], using the _ref field of the row a tool returned, e.g. [[building_system:BPS-049/Roof:install_year]].
+- a table value: [[<_ref>:<column>]], using the _ref field of the row a tool returned, e.g. [[building_system:BPS-049/Roof:install_year]], or [[<_ref>]] for a whole row.
 Only cite ids that tools returned in this conversation. Say PUBLIC / DERIVED / SIMULATED for values; always call simulated data "simulated".
 When sources disagree, show both sides with their citations. If the tools return nothing relevant, answer exactly: "${IDK}"
 You can only PROPOSE actions (propose_action) for a human to approve; never claim anything is approved, submitted or decided.`
 
 // ---------- handlers ----------
+
+const MAX_STEPS = 5
 
 async function chat(req: Request, env: Env): Promise<Response> {
   const body = (await req.json()) as { messages?: { role: string; content: string }[]; building_id?: string }
@@ -195,9 +202,10 @@ async function chat(req: Request, env: Env): Promise<Response> {
   ]
   const toolCalls: { name: string; args: unknown }[] = []
   let model = env.MODEL as string, answer = ''
-  for (let step = 0; step < 7; step++) {
-    const last = step === 6 // out of steps: force a final answer
-    const r = await callLlm(env, 'chat', last ? { messages } : { messages, tools: TOOL_DEFS })
+  const t0 = Date.now()
+  for (let step = 0; step < MAX_STEPS; step++) {
+    const last = step === MAX_STEPS - 1 || Date.now() - t0 > 30_000 // out of steps or time: force a final answer
+    const r = await callLlm(env, 'chat', last ? { messages } : { messages, tools: TOOL_DEFS }, { timeoutMs: [25_000, 20_000], max_tokens: 1200 })
     model = r.model
     if (last || !r.tool_calls.length) { answer = r.content; break }
     messages.push({ role: 'assistant', content: r.content, tool_calls: r.tool_calls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: JSON.stringify(c.args) } })) })
@@ -212,8 +220,8 @@ async function chat(req: Request, env: Env): Promise<Response> {
 }
 
 const AUDIENCE = {
-  committee: '6 to 10 claims, decision-oriented, for the School Committee. Include the MSBA pathway verdicts and every open conflict between sources.',
-  family: 'At most 6 plain-language claims for families. No jargon, no acronyms without explanation.',
+  committee: '5 to 8 claims, decision-oriented, for the School Committee. Include the MSBA pathway verdicts and every open conflict between sources (both sides).',
+  family: '3 to 5 plain-language claims for families. No jargon, no acronyms without explanation.',
 }
 
 async function brief(req: Request, env: Env): Promise<Response> {
@@ -224,18 +232,17 @@ async function brief(req: Request, env: Env): Promise<Response> {
   const ctx = await newCtx(env, req)
   const gathered: Record<string, string> = {}
   for (const t of ['get_building', 'get_evidence', 'get_conflicts', 'get_work_orders', 'msba_check']) gathered[t] = await runTool(ctx, t, { building_id: id })
-  console.log('DBG gathered', Object.entries(gathered).map(([k, v]) => `${k}=${v.length}`).join(' '))
   if (gathered.get_building.includes('"error"')) return Response.json({ error: `no building ${id}` }, { status: 404 })
 
+  // One call, no tool loop: the tools already ran above. JSON is asked for in the prompt, not via response_format (Grok's JSON mode took 150 s).
   const r = await callLlm(env, `brief:${audience}`, {
-    response_format: { type: 'json_object' },
     messages: [
-      { role: 'system', content: `${SYSTEM}\nWrite a brief as JSON: {"claims":[{"text":string,"provenance":"PUBLIC"|"DERIVED"|"SIMULATED","citations":[string ids]}]}. ${AUDIENCE[audience]} Put citation ids only in the citations array (evidence_id or <_ref>:<column>), not in text.` },
+      { role: 'system', content: `${SYSTEM}\nReply with only a JSON object, no prose: {"claims":[{"text":string,"provenance":"PUBLIC"|"DERIVED"|"SIMULATED","citations":[string ids]}]}. ${AUDIENCE[audience]} Each claim is one sentence of at most 30 words. Put citation ids only in the citations array (evidence_id, <_ref>:<column> or <_ref>), not in text.` },
       { role: 'user', content: `Building ${id}. Tool results:\n${Object.entries(gathered).map(([k, v]) => `## ${k}\n${v}`).join('\n\n')}` },
     ],
-  })
-  let raw: { text?: unknown; provenance?: unknown; citations?: unknown }[] = []
-  try { raw = JSON.parse(r.content.replace(/^```(json)?|```$/g, '')).claims ?? [] } catch { return Response.json({ error: 'model returned invalid JSON', model: r.model }, { status: 502 }) }
+  }, { timeoutMs: [35_000, 25_000], max_tokens: 2000, json: true })
+  const parsed = parseJson(r.content)?.claims
+  const raw: { text?: unknown; provenance?: unknown; citations?: unknown }[] = Array.isArray(parsed) ? parsed : []
 
   let dropped = 0
   const claims: Claim[] = []
@@ -273,7 +280,13 @@ async function brief(req: Request, env: Env): Promise<Response> {
 }
 
 export async function handleAgent(req: Request, env: Env, url: URL): Promise<Response> {
-  if (req.method === 'POST' && url.pathname === '/api/agent/chat') return chat(req, env)
-  if (req.method === 'POST' && url.pathname === '/api/agent/brief') return brief(req, env)
+  try {
+    if (req.method === 'POST' && url.pathname === '/api/agent/chat') return await chat(req, env)
+    if (req.method === 'POST' && url.pathname === '/api/agent/brief') return await brief(req, env)
+  } catch (e) {
+    // both models failed or timed out: answer fast with a reason instead of hanging
+    console.error('agent', e)
+    return Response.json({ error: `The AI model did not answer in time (${e instanceof Error ? e.message : String(e)}). Try again.` }, { status: 504 })
+  }
   return Response.json({ error: 'not found' }, { status: 404 })
 }

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('./rules', () => ({ checkMsba: vi.fn() }))
 vi.mock('./actions', () => ({ proposeAction: vi.fn() }))
 import { validateCitations } from './agent'
-import { normalize } from './llm'
+import { normalize, parseJson } from './llm'
 
 describe('validateCitations', () => {
   const seen = new Map([
@@ -46,5 +46,16 @@ describe('normalize', () => {
 
   it('stringifies object responses (JSON mode on Workers AI)', () => {
     expect(normalize({ response: { claims: [] } }).content).toBe('{"claims":[]}')
+  })
+})
+
+describe('parseJson', () => {
+  it('reads a JSON object wrapped in fences or prose', () => {
+    expect(parseJson('```json\n{"claims":[{"text":"a"}]}\n```')).toEqual({ claims: [{ text: 'a' }] })
+    expect(parseJson('Here you go: {"claims":[]} done')).toEqual({ claims: [] })
+  })
+  it('returns null for truncated or missing JSON', () => {
+    expect(parseJson('{"claims":[{"text":"a"')).toBeNull()
+    expect(parseJson('no json')).toBeNull()
   })
 })

@@ -1,4 +1,5 @@
 // One door to the model: env.AI.run(MODEL), retry once on FALLBACK_MODEL, every attempt logged to ai_call.
+// Each attempt has a hard timeout, so a slow model can never hang the request.
 
 export interface ToolCall { id: string; name: string; args: Record<string, unknown> }
 export interface LlmOut { content: string; tool_calls: ToolCall[]; input_tokens: number | null; output_tokens: number | null }
@@ -24,29 +25,58 @@ export function normalize(raw: any): LlmOut {
   }
 }
 
+// The JSON object in a model reply, tolerating ```json fences and prose around it. null if there is none.
+export function parseJson(s: string): Record<string, unknown> | null {
+  const a = s.indexOf('{'), b = s.lastIndexOf('}')
+  if (a < 0 || b < a) return null
+  try { return JSON.parse(s.slice(a, b + 1)) } catch { return null }
+}
+
 async function sha256(s: string): Promise<string> {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
-export async function callLlm(env: Env, purpose: string, input: { messages: Msg[]; tools?: unknown[]; response_format?: unknown }): Promise<LlmResult> {
+function withTimeout<T>(run: (signal: AbortSignal) => Promise<T>, ms: number): Promise<T> {
+  const ac = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | null = null
+  const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => { ac.abort(); reject(new Error(`timeout after ${ms} ms`)) }, ms) })
+  return Promise.race([run(ac.signal), timeout]).finally(() => clearTimeout(timer))
+}
+
+export interface LlmOpts {
+  timeoutMs: [primary: number, fallback: number]
+  max_tokens: number
+  json?: boolean // reply must contain a JSON object, else the attempt counts as failed and the fallback runs
+}
+
+export async function callLlm(env: Env, purpose: string, input: { messages: Msg[]; tools?: unknown[] }, opts: LlmOpts): Promise<LlmResult> {
   const hash = await sha256(JSON.stringify(input.messages))
   let lastErr: unknown
-  for (const model of [env.MODEL, env.FALLBACK_MODEL] as string[]) {
+  for (const [i, model] of ([env.MODEL, env.FALLBACK_MODEL] as string[]).entries()) {
     const t0 = Date.now()
     let out: LlmOut | null = null
+    // gpt-oss always reasons; low effort keeps it inside the timeout. Grok rejects reasoning_effort, so only the fallback gets it.
+    const body = { ...input, max_tokens: opts.max_tokens, ...(model === env.FALLBACK_MODEL ? { reasoning_effort: 'low' } : {}) }
     try {
-      out = normalize(await env.AI.run(model as never, input as never))
+      out = normalize(await withTimeout((signal) => env.AI.run(model as never, body as never, { signal }), opts.timeoutMs[i]))
       if (!out.content && !out.tool_calls.length) throw new Error(`empty response from ${model}`)
+      if (opts.json && !parseJson(out.content)) throw new Error(`no JSON object in reply from ${model}`)
     } catch (e) {
       lastErr = e
-      out = null
-      console.error('llm', model, e)
+      console.error('llm', model, purpose, e)
+      // keep token counts of a rejected reply for the log, but mark it failed
+      await log(env, model, purpose, hash, out, Date.now() - t0, 0)
+      continue
     }
-    await env.DB.prepare('INSERT INTO ai_call (model, purpose, prompt_hash, input_tokens, output_tokens, latency_ms, ok) VALUES (?,?,?,?,?,?,?)')
-      .bind(model, purpose, hash, out?.input_tokens ?? null, out?.output_tokens ?? null, Date.now() - t0, out ? 1 : 0)
-      .run().catch((e) => console.error('ai_call log', e))
-    if (out) return { ...out, model }
+    await log(env, model, purpose, hash, out, Date.now() - t0, 1)
+    return { ...out, model }
   }
   throw lastErr instanceof Error ? lastErr : new Error(String(lastErr))
+}
+
+function log(env: Env, model: string, purpose: string, hash: string, out: LlmOut | null, ms: number, ok: number) {
+  return env.DB.prepare('INSERT INTO ai_call (model, purpose, prompt_hash, input_tokens, output_tokens, latency_ms, ok) VALUES (?,?,?,?,?,?,?)')
+    .bind(model, purpose, hash, out?.input_tokens ?? null, out?.output_tokens ?? null, ms, ok)
+    .run().catch((e) => console.error('ai_call log', e))
 }

@@ -65,7 +65,6 @@ async function conflicts(db: D1Database, buildingId?: string): Promise<Conflict[
 }
 
 const BUILDINGS_SQL = `SELECT b.building_id, b.name, b.neighborhood, b.typology, b.year_built, b.enrollment_sy2026, b.design_capacity_sim, b.fci_sim, b.condition_2015, b.lat, b.lon, b.featured,
-  (SELECT COUNT(*) FROM conflict_v c WHERE c.building_id = b.building_id) AS conflict_count,
   (SELECT COUNT(*) FROM building_system s WHERE s.building_id = b.building_id AND s.condition = 5) AS critical_systems,
   (SELECT COUNT(*) FROM work_order w WHERE w.building_id = b.building_id AND w.status <> 'Closed') AS open_work_orders,
   (SELECT COALESCE(SUM(total_budget_usd), 0) FROM capital_project p WHERE p.building_id = b.building_id AND p.fiscal_year = 2027) AS capital_fy27_usd
@@ -155,8 +154,12 @@ export async function handleApi(req: Request, env: Env, url: URL): Promise<Respo
         const [actors, action_types, property_defs] = await db.batch([db.prepare('SELECT * FROM actor'), db.prepare('SELECT * FROM action_type'), db.prepare('SELECT * FROM property_def')])
         return json({ actors: actors.results, action_types: action_types.results, property_defs: property_defs.results })
       }
-      case 'GET buildings':
-        return json(parts[1] ? await buildingDetail(db, parts[1]) : await all(db, BUILDINGS_SQL))
+      case 'GET buildings': {
+        if (parts[1]) return json(await buildingDetail(db, parts[1]))
+        const n: Record<string, number> = {}
+        for (const c of await conflicts(db)) n[c.building_id] = (n[c.building_id] ?? 0) + 1
+        return json((await all(db, BUILDINGS_SQL)).map(b => ({ ...b, conflict_count: n[b.building_id as string] ?? 0 })))
+      }
       case 'GET conflicts':
         return json(await conflicts(db))
       case 'GET facts':

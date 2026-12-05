@@ -228,7 +228,8 @@ Be brief. Use the tools; never answer from memory. Every number or fact must car
 - a table value: [[<_ref>:<column>]], using the _ref field of the row a tool returned, e.g. [[building_system:BPS-049/Roof:install_year]], or [[<_ref>]] for a whole row.
 - a value that comes with cite_id / cite_ids: [[<that id>]].
 Only cite ids that tools returned in this conversation.
-For questions about several or all buildings use the list_* / portfolio tools first (list_conflicts, list_featured_buildings, portfolio_facts). Call independent tools together in one step. Say PUBLIC / DERIVED / SIMULATED for values; always call simulated data "simulated".
+For questions about several or all buildings use the list_* / portfolio tools first (list_conflicts, list_featured_buildings, portfolio_facts). Call independent tools together in one step.
+For a fact about one building, call get_conflicts for it in the same step as the other tools; if a conflict covers that fact, give both values with their citations. Say PUBLIC / DERIVED / SIMULATED for values; always call simulated data "simulated".
 When sources disagree, show both sides with their citations. If the tools return nothing relevant, answer exactly: "${IDK}"
 You can only PROPOSE actions (propose_action) for a human to approve; never claim anything is approved, submitted or decided.`
 

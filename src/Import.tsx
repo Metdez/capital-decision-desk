@@ -1,6 +1,8 @@
 // Import tab: upload a PDF (Grok extracts cited findings for review) or a CSV (mapped, validated, proposed for a second person to approve).
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ApiError, actorId, api, useApi, type ActionRun, type ImportJob, type ImportJobDetail } from './api'
+import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import { ApiError, actorId, api, useApi, type ActionRun, type BuildingRow, type ImportJob, type ImportJobDetail, type ImportTarget, type Provenance } from './api'
+import { autoMap, parseCsv, rowErrors } from './csv'
 import { ActorName, CiteCtx, Cond, ErrorNote, Icon, Load, MetaCtx, Prov, When, money } from './ui'
 
 /** fetch for multipart and DELETE (api() only speaks JSON GET/POST). */
@@ -138,13 +140,262 @@ function DropZone({ onFile }: { onFile: (f: File) => void }) {
 const isPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name)
 const isCsv = (f: File) => f.type === 'text/csv' || /\.csv$/i.test(f.name)
 
-function Upload({ file, onCancel }: { file: File; onCancel: () => void; onDone: () => void }) {
+function Upload({ file, onCancel, onDone }: { file: File; onCancel: () => void; onDone: () => void }) {
   const bad = file.size > 20 * 1024 * 1024 ? 'This file is over 20 MB.' : !isPdf(file) && !isCsv(file) ? 'Only PDF or CSV files can be imported.' : null
   return (
     <Panel title={file.name} onCancel={onCancel}>
       {bad ? <p role="alert" className="rounded border border-red-300 bg-red-50 px-2 py-1 text-red-900">{bad}</p>
-        : <p className="text-muted">Preparing…</p>}
+        : isPdf(file) ? <PdfForm file={file} /> : <CsvWizard file={file} onDone={onDone} />}
     </Panel>
+  )
+}
+
+/** Each page's text from the PDF's text layer (same PDF.js worker as the citation viewer). */
+async function pdfPages(f: File) {
+  const pdfjs = await import('pdfjs-dist')
+  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise
+  const pages: { page: number; text: string }[] = []
+  for (let i = 1; i <= doc.numPages; i++) {
+    const tc = await (await doc.getPage(i)).getTextContent()
+    pages.push({ page: i, text: tc.items.map((it) => ('str' in it ? it.str : '')).join(' ').trim() })
+  }
+  return pages
+}
+
+const field = 'h-8 rounded border border-line bg-white px-2'
+const provs: Provenance[] = ['PUBLIC', 'DERIVED', 'SIMULATED']
+const ProvPick = ({ v, set }: { v: Provenance; set: (p: Provenance) => void }) => (
+  <label className="flex flex-col gap-1 text-[12px] text-muted">Provenance
+    <select className={field} value={v} onChange={(e) => set(e.target.value as Provenance)}>{provs.map((p) => <option key={p}>{p}</option>)}</select>
+  </label>
+)
+
+function PdfForm({ file }: { file: File }) {
+  const buildings = useApi<BuildingRow[]>('/api/buildings')
+  const [pages, setPages] = useState<{ page: number; text: string }[] | null>(null)
+  const [err, setErr] = useState<ReactNode>(null)
+  const [kind, setKind] = useState<'fca' | 'minutes'>('fca')
+  const [building, setBuilding] = useState(file.name.match(/BPS-\d+[A-Z]?/)?.[0] ?? '')
+  const [date, setDate] = useState(file.name.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? '')
+  const [prov, setProv] = useState<Provenance>('PUBLIC')
+  const [busy, setBusy] = useState(false)
+  const scanned = !!pages && pages.every((p) => !p.text)
+
+  useEffect(() => {
+    let live = true
+    pdfPages(file).then((p) => live && setPages(p), (e) => live && setErr(`Could not read this PDF: ${(e as Error).message}`))
+    return () => { live = false }
+  }, [file])
+
+  const submit = async () => {
+    if (!pages || scanned) return
+    if (kind === 'fca' && !building) return setErr('Pick the building this condition report is about.')
+    const fd = new FormData()
+    fd.append('file', file)
+    fd.append('pages', JSON.stringify(pages))
+    fd.append('kind', kind)
+    if (building) fd.append('building_id', building)
+    if (date) fd.append('doc_date', date)
+    fd.append('provenance', prov)
+    setBusy(true); setErr(null)
+    try {
+      const r = await send<ImportJob | { job: ImportJob }>('POST', '/api/import/document', fd)
+      location.hash = `#/import/${encodeURIComponent('job' in r ? r.job.job_id : r.job_id)}`
+    } catch (e) { setErr(<ErrorNote e={e as Error} />) } finally { setBusy(false) }
+  }
+
+  if (!pages && !err) return <p className="text-muted">Reading the text of each page…</p>
+  return (
+    <div className="space-y-3">
+      {pages && <p className="text-[12px] text-muted">{pages.length} pages · {pages.filter((p) => p.text).length} with selectable text</p>}
+      {scanned && <p role="alert" className="rounded border border-red-300 bg-red-50 px-2 py-1 text-red-900">No selectable text — this PDF looks scanned. Upload a text-based PDF.</p>}
+      {pages && !scanned && (
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="flex flex-col gap-1 text-[12px] text-muted">Document type
+            <select className={field} value={kind} onChange={(e) => setKind(e.target.value as 'fca' | 'minutes')}>
+              <option value="fca">Condition report</option><option value="minutes">Minutes</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-[12px] text-muted">Building{kind === 'fca' ? ' (required)' : ''}
+            <select className={field} value={building} onChange={(e) => setBuilding(e.target.value)} required={kind === 'fca'}>
+              <option value="">{kind === 'fca' ? 'Choose a building…' : 'None / several'}</option>
+              {buildings.data?.map((b) => <option key={b.building_id} value={b.building_id}>{b.building_id} · {b.name}</option>)}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-[12px] text-muted">Document date
+            <input type="date" className={field} value={date} onChange={(e) => setDate(e.target.value)} />
+          </label>
+          <ProvPick v={prov} set={setProv} />
+          <button disabled={busy} onClick={submit} className="h-8 rounded bg-accent px-4 font-medium text-white hover:bg-blue-700 disabled:opacity-50">
+            {busy ? 'Uploading…' : 'Upload and extract'}
+          </button>
+        </div>
+      )}
+      {pages && !scanned && <p className="text-[11px] text-muted">Grok extracts findings with an exact quote and page. Each one lands as “needs review”; quotes that are not on the page are dropped.</p>}
+      {err && (typeof err === 'string' ? <p role="alert" className="rounded border border-red-300 bg-red-50 px-2 py-1 text-red-900">{err}</p> : err)}
+    </div>
+  )
+}
+
+const steps = ['Choose type', 'Upload', 'Map fields', 'Review']
+
+function CsvWizard({ file, onDone }: { file: File; onDone: () => void }) {
+  const targets = useApi<ImportTarget[]>('/api/import/targets')
+  const buildings = useApi<BuildingRow[]>('/api/buildings')
+  const [csv, setCsv] = useState<string[][] | null>(null)
+  const [step, setStep] = useState(0)
+  const [target, setTarget] = useState('')
+  const [map, setMap] = useState<Record<string, string>>({})
+  const [focus, setFocus] = useState('')
+  const [prov, setProv] = useState<Provenance>('SIMULATED')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<Error | null>(null)
+  const [done, setDone] = useState<{ job: ImportJob; run: ActionRun } | null>(null)
+
+  useEffect(() => { file.text().then((t) => setCsv(parseCsv(t)), (e) => setErr(e)) }, [file])
+
+  const [headers = [], ...body] = csv ?? []
+  const tgt = targets.data?.find((t) => t.target === target)
+  const cols = tgt?.columns ?? []
+  const pick = (t: string) => {
+    setTarget(t)
+    setMap(autoMap(headers, targets.data?.find((x) => x.target === t)?.columns.map((c) => c.name) ?? []))
+    setFocus(headers[0] ?? '')
+    setStep(2)
+  }
+  const missing = cols.filter((c) => c.required && !Object.values(map).includes(c.name))
+  const ids = new Set(buildings.data?.map((b) => b.building_id))
+  const rows = body.map((r) => Object.fromEntries(headers.flatMap((h, i) => (map[h] ? [[map[h], r[i] ?? '']] : []))))
+  const errs = rows.map((r) => rowErrors(cols, r, ids))
+  const invalid = errs.filter((e) => e.length).length
+
+  const propose = async () => {
+    setBusy(true); setErr(null)
+    try { setDone(await api('/api/import/dataset', { target, filename: file.name, provenance: prov, rows })) }
+    catch (e) { setErr(e as Error) } finally { setBusy(false) }
+  }
+
+  if (!csv) return err ? <ErrorNote e={err} /> : <p className="text-muted">Reading the file…</p>
+  if (!body.length) return <p role="alert" className="rounded border border-red-300 bg-red-50 px-2 py-1 text-red-900">This CSV has a header row but no data rows.</p>
+  if (done) return (
+    <div className="space-y-2">
+      <p className="rounded border border-emerald-300 bg-emerald-50 px-2 py-1.5 text-emerald-900">
+        Proposed as run #{done.run.run_id}: {done.job.stats?.valid ?? '?'} valid rows, {done.job.stats?.invalid ?? 0} with errors. A data steward or facilities director other than you approves it in{' '}
+        <a className="underline" href="#/approvals">Approvals</a>.
+      </p>
+      <div className="flex gap-3">
+        <a className="text-accent hover:underline" href={`#/import/${encodeURIComponent(done.job.job_id)}`}>See the staged rows</a>
+        <button className="text-muted hover:text-ink" onClick={onDone}>Close</button>
+      </div>
+    </div>
+  )
+  const stepState = (i: number) => (i === 1 || i < step ? 'done' : i === step ? 'now' : 'todo')
+  return (
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-[160px_minmax(0,1fr)]">
+      <ol className="space-y-2">
+        {steps.map((l, i) => (
+          <li key={l} className={`flex items-center gap-2 text-[12px] ${stepState(i) === 'now' ? 'font-semibold text-ink' : 'text-muted'}`} aria-current={stepState(i) === 'now' ? 'step' : undefined}>
+            <span className={`inline-flex h-5 w-5 items-center justify-center rounded-full border text-[10px] ${stepState(i) === 'done' ? 'border-emerald-600 bg-emerald-600 text-white' : stepState(i) === 'now' ? 'border-accent text-accent' : 'border-line'}`}>
+              {stepState(i) === 'done' ? <Icon n="check" className="h-3 w-3" /> : i + 1}
+            </span>{l}
+          </li>
+        ))}
+      </ol>
+
+      <div className="min-w-0 space-y-3">
+        <p className="text-[12px] text-muted">{body.length} rows · {headers.length} columns</p>
+        {step === 0 && (
+          <Load q={targets}>
+            {(ts) => (
+              <div className="flex flex-wrap gap-2">
+                {ts.map((t) => (
+                  <button key={t.target} onClick={() => pick(t.target)} className="rounded-md border border-line bg-white px-4 py-3 text-left hover:border-accent">
+                    <span className="block font-semibold">{t.label}</span>
+                    <span className="block text-[11px] text-muted">{t.columns.length} fields · {t.columns.filter((c) => c.required).map((c) => c.name).join(', ')} required</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </Load>
+        )}
+
+        {step === 2 && (
+          <>
+            <p className="rounded border border-blue-200 bg-blue-50 px-2 py-1.5 text-[12px]">
+              Automatically mapped {Object.values(map).filter(Boolean).length} of {headers.length} columns. Review and adjust as needed.
+            </p>
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_260px]">
+              <table className="dense">
+                <thead><tr><th>CSV column</th><th>Imports as</th><th>Example</th></tr></thead>
+                <tbody>
+                  {headers.map((h, i) => (
+                    <tr key={h} onClick={() => setFocus(h)} className={focus === h ? 'bg-blue-50/60' : ''}>
+                      <td className="font-medium">{h}</td>
+                      <td>
+                        <span className="inline-flex items-center gap-1">
+                          <select aria-label={`Field for ${h}`} className={field} value={map[h] ?? ''} onFocus={() => setFocus(h)} onChange={(e) => setMap({ ...map, [h]: e.target.value })}>
+                            <option value="">Do not import</option>
+                            {cols.map((c) => (
+                              <option key={c.name} value={c.name} disabled={Object.entries(map).some(([k, v]) => k !== h && v === c.name)}>
+                                {c.label ?? c.name}{c.required ? ' *' : ''}
+                              </option>
+                            ))}
+                          </select>
+                          {map[h] && <button aria-label={`Clear ${h}`} onClick={() => setMap({ ...map, [h]: '' })} className="px-1 text-muted hover:text-ink"><Icon n="x" /></button>}
+                        </span>
+                      </td>
+                      <td className="max-w-[240px] truncate text-muted">{body[0]?.[i]}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <aside className="self-start rounded-md border border-line bg-slate-50 p-2">
+                <p className="mb-1 text-[11px] font-semibold uppercase text-muted">Preview · {focus}</p>
+                <ul className="space-y-0.5 text-[12px]">
+                  {body.slice(0, 8).map((r, k) => <li key={k} className="truncate">{r[headers.indexOf(focus)] || <span className="text-muted">empty</span>}</li>)}
+                </ul>
+              </aside>
+            </div>
+            {missing.length > 0 && <p className="text-[12px] text-red-800">Map the required fields first: {missing.map((c) => c.name).join(', ')}.</p>}
+            <div className="flex gap-3">
+              <button onClick={() => setStep(0)} className="text-muted hover:text-ink">Back</button>
+              <button disabled={missing.length > 0} onClick={() => setStep(3)} className="h-8 rounded bg-accent px-4 font-medium text-white hover:bg-blue-700 disabled:opacity-50">Review</button>
+            </div>
+          </>
+        )}
+
+        {step === 3 && (
+          <>
+            <p className="font-medium">{rows.length - invalid} rows ready{invalid > 0 && <span className="text-red-800"> · {invalid} with errors (won’t be imported)</span>}</p>
+            <div className="overflow-auto rounded-md border border-line">
+              <table className="dense">
+                <thead><tr><th>Row</th>{cols.filter((c) => Object.values(map).includes(c.name)).map((c) => <th key={c.name}>{c.label ?? c.name}</th>)}<th>Errors</th></tr></thead>
+                <tbody>
+                  {rows.slice(0, 20).map((r, k) => (
+                    <tr key={k} className={errs[k].length ? 'bg-red-50' : ''}>
+                      <td className="tabular-nums text-muted">{k + 1}</td>
+                      {cols.filter((c) => Object.values(map).includes(c.name)).map((c) => <td key={c.name}>{r[c.name]}</td>)}
+                      <td className="text-[12px] text-red-800">{errs[k].join('; ')}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {rows.length > 20 && <p className="text-[11px] text-muted">Showing the first 20 of {rows.length} rows.</p>}
+            <div className="flex flex-wrap items-end gap-3">
+              <ProvPick v={prov} set={setProv} />
+              <button onClick={() => setStep(2)} className="h-8 text-muted hover:text-ink">Back</button>
+              <button disabled={busy || rows.length === invalid} onClick={propose} className="h-8 rounded bg-accent px-4 font-medium text-white hover:bg-blue-700 disabled:opacity-50">
+                {busy ? 'Proposing…' : 'Propose import'}
+              </button>
+              <span className="text-[11px] text-muted">Nothing is written yet: a second person (data steward or facilities director) approves the import.</span>
+            </div>
+            {err && <ErrorNote e={err} />}
+          </>
+        )}
+      </div>
+    </div>
   )
 }
 

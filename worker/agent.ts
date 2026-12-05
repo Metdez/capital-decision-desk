@@ -1,6 +1,7 @@
 import { callLlm, parseJson, type Msg } from './llm'
 import { checkMsba } from './rules'
 import { proposeAction } from './actions'
+import { handleApi } from './api'
 
 type Provenance = 'PUBLIC' | 'DERIVED' | 'SIMULATED'
 type Citation =
@@ -71,10 +72,6 @@ const EVIDENCE_SQL = `SELECT f.finding_id, f.kind, f.system, f.install_year, f.c
   f.repair_cost_usd, f.priority, f.summary, f.provenance, f.status, f.evidence_id, f.doc_id, e.page, e.quote, d.url, d.title AS doc_title, d.doc_date, d.provenance AS doc_provenance
   FROM finding f LEFT JOIN evidence e ON e.evidence_id = f.evidence_id LEFT JOIN document d ON d.doc_id = f.doc_id`
 
-const LOCKOUT_SQL = `SELECT count(*) AS n FROM work_order WHERE building_id = ? AND opened >= date('now','-24 months')
-  AND (lower(trade) LIKE '%heat%' OR lower(trade) LIKE '%boiler%' OR lower(trade) LIKE '%hvac%' OR lower(description) LIKE '%boiler%')
-  AND (lower(description) LIKE '%lockout%' OR lower(description) LIKE '%no heat%')`
-
 const TOOLS: Record<string, { description: string; params: Record<string, string>; required: string[]; run: (ctx: Ctx, a: Row) => Promise<unknown> }> = {
   search_buildings: {
     description: 'Find buildings by name, school name, neighborhood or id. Several buildings can share a name (e.g. three "Quincy").',
@@ -108,17 +105,24 @@ const TOOLS: Record<string, { description: string; params: Record<string, string
     },
   },
   get_conflicts: {
-    description: 'Where a document disagrees with the systems table, plus the count of heating/boiler lockout work orders in the last 24 months.',
+    description: 'Conflicts between sources (document vs systems table, boiler work orders vs FCA, minutes request vs MSBA rules), each with cite ids, plus boiler failure work orders in the last 24 months.',
     params: { building_id: 'string' }, required: ['building_id'],
     run: async (ctx, a) => {
-      const id = String(a.building_id)
-      const list = await all(ctx.env, `SELECT c.*, e.page, e.quote, d.doc_id, d.url, d.provenance AS doc_provenance FROM conflict_v c LEFT JOIN evidence e ON e.evidence_id = c.evidence_id
-        LEFT JOIN document d ON d.doc_id = (SELECT doc_id FROM finding WHERE finding_id = c.finding_id) WHERE c.building_id = ?`, id)
-      docs(ctx, list)
-      const [lock] = await all(ctx.env, LOCKOUT_SQL, id)
+      // same conflicts and counts the building page shows, so the agent never disagrees with the screen
+      const u = new URL(`https://desk/api/buildings/${encodeURIComponent(String(a.building_id))}`)
+      const res = await handleApi(new Request(u), ctx.env, u)
+      if (!res.ok) return { error: `no building ${a.building_id}` }
+      const d = (await res.json()) as { building: Row; conflicts: (Row & { citations: Citation[] })[]; work_orders: { heating_lockouts_24mo: number } }
+      const docProv = new Map((await all(ctx.env, 'SELECT doc_id, provenance FROM document')).map((r) => [r.doc_id, r.provenance as Provenance]))
+      const cite = (c: Citation): string => {
+        const key = c.type === 'doc' ? c.evidence_id : `${c.table}:${c.pk}:${c.column}`
+        if (!ctx.seen.has(key)) ctx.seen.set(key, c.type === 'doc' ? { ...c, provenance: docProv.get(c.doc_id) ?? 'PUBLIC' } : c)
+        return key
+      }
+      const id = String(d.building.building_id)
       return {
-        conflicts: rows(ctx, 'conflict_v', (r) => `${id}/${r.system}/${r.field}`, list),
-        heating_lockouts_24mo: rows(ctx, 'work_order', () => `${id}/heating_lockouts_24mo`, [{ heating_lockouts_24mo: lock?.n ?? 0 }])[0],
+        conflicts: d.conflicts.map(({ citations, ...c }) => ({ ...c, cite_ids: citations.map(cite) })),
+        heating_lockouts_24mo: { value: d.work_orders.heating_lockouts_24mo, cite_id: cite({ type: 'row', table: 'work_order', pk: id, column: 'heating_lockouts_24mo', value: d.work_orders.heating_lockouts_24mo, provenance: 'SIMULATED' }) },
       }
     },
   },
@@ -184,6 +188,7 @@ const SYSTEM = `You support a Boston Public Schools facilities director preparin
 Be brief. Use the tools; never answer from memory. Every number or fact must carry a citation marker right after it:
 - a document quote: [[<evidence_id>]]
 - a table value: [[<_ref>:<column>]], using the _ref field of the row a tool returned, e.g. [[building_system:BPS-049/Roof:install_year]], or [[<_ref>]] for a whole row.
+- a value that comes with cite_id / cite_ids: [[<that id>]].
 Only cite ids that tools returned in this conversation. Say PUBLIC / DERIVED / SIMULATED for values; always call simulated data "simulated".
 When sources disagree, show both sides with their citations. If the tools return nothing relevant, answer exactly: "${IDK}"
 You can only PROPOSE actions (propose_action) for a human to approve; never claim anything is approved, submitted or decided.`
@@ -238,7 +243,7 @@ async function brief(req: Request, env: Env): Promise<Response> {
   // One call, no tool loop: the tools already ran above. JSON is asked for in the prompt, not via response_format (Grok's JSON mode took 150 s).
   const r = await callLlm(env, `brief:${audience}`, {
     messages: [
-      { role: 'system', content: `${SYSTEM}\nReply with only a JSON object, no prose: {"claims":[{"text":string,"provenance":"PUBLIC"|"DERIVED"|"SIMULATED","citations":[string ids]}]}. ${AUDIENCE[audience]} Each claim is one sentence of at most 30 words. Put citation ids only in the citations array (evidence_id, <_ref>:<column> or <_ref>), not in text.` },
+      { role: 'system', content: `${SYSTEM}\nReply with only a JSON object, no prose: {"claims":[{"text":string,"provenance":"PUBLIC"|"DERIVED"|"SIMULATED","citations":[string ids]}]}. ${AUDIENCE[audience]} Each claim is one sentence of at most 30 words. Put citation ids only in the citations array (evidence_id, cite_id, <_ref>:<column> or <_ref>), not in text.` },
       { role: 'user', content: `Building ${id}. Tool results:\n${Object.entries(gathered).map(([k, v]) => `## ${k}\n${v}`).join('\n\n')}` },
     ],
   }, { timeoutMs: [50_000, 25_000], max_tokens: 2000, json: true })

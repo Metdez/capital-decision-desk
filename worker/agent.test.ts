@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 vi.mock('./rules', () => ({ checkMsba: vi.fn() }))
 vi.mock('./actions', () => ({ proposeAction: vi.fn() }))
+vi.mock('./api', () => ({ handleApi: vi.fn() }))
 import { validateCitations } from './agent'
 import { normalize, parseJson } from './llm'
 

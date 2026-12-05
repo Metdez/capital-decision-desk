@@ -1,148 +1,98 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import cloudflareLogo from './assets/cloudflare.svg'
-import heroImg from './assets/hero.png'
-import './App.css'
+import { useEffect, useState } from 'react'
+import { useApi, type DocCitation, type Meta } from './api'
+import { CiteCtx, MetaCtx } from './ui'
+import Desk from './Desk'
+import BuildingPage from './Building'
+import { Approvals, AuditLog } from './Inbox'
+import Ask from './Ask'
 
-function App() {
-  const [count, setCount] = useState(0)
-  const [name, setName] = useState('unknown')
+function useHash() {
+  const [hash, setHash] = useState(location.hash)
+  useEffect(() => {
+    const f = () => setHash(location.hash)
+    addEventListener('hashchange', f)
+    return () => removeEventListener('hashchange', f)
+  }, [])
+  return hash
+}
+
+export default function App() {
+  const hash = useHash()
+  const [, page = '', id] = hash.split('/') // '#/b/BPS-049' -> ['#', 'b', 'BPS-049']
+  const [actor, setActor] = useState(() => localStorage.getItem('actor_id') || 'director')
+  const meta = useApi<Meta>('/api/meta')
+  const [cite, setCite] = useState<DocCitation | null>(null)
+  const [askOpen, setAskOpen] = useState(false)
+  const buildingId = page === 'b' ? decodeURIComponent(id ?? '') : undefined
+
+  const pickActor = (a: string) => { localStorage.setItem('actor_id', a); setActor(a) }
+  const nav = (href: string, label: string, on: boolean) => (
+    <a href={href} className={`rounded px-2 py-1 ${on ? 'bg-blue-50 font-medium text-accent' : 'text-muted hover:text-ink'}`}>{label}</a>
+  )
+  const people = meta.data?.actors.filter((a) => a.kind === 'person') ?? []
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
+    <MetaCtx.Provider value={meta.data ?? { actors: [], action_types: [], property_defs: [] }}>
+      <CiteCtx.Provider value={setCite}>
+        <div className="min-h-screen">
+          <header className="sticky top-0 z-30 flex h-11 items-center gap-3 border-b border-line bg-white px-4">
+            <a href="#/" className="font-semibold tracking-tight">Capital Decision Desk</a>
+            <span className="text-[11px] text-muted">Boston Public Schools · facilities</span>
+            <nav className="ml-4 flex gap-1">
+              {nav('#/', 'Desk', page === '' || page === 'b')}
+              {nav('#/approvals', 'Approvals', page === 'approvals')}
+              {nav('#/audit', 'Audit log', page === 'audit')}
+            </nav>
+            <div className="ml-auto flex items-center gap-2">
+              <button onClick={() => setAskOpen((o) => !o)} className="h-7 rounded border border-ai/40 bg-violet-50 px-3 font-medium text-ai hover:bg-violet-100">
+                Ask the desk
+              </button>
+              <label className="flex items-center gap-1 text-[12px] text-muted">
+                Acting as
+                <select value={actor} onChange={(e) => pickActor(e.target.value)} className="h-7 rounded border border-line bg-white px-1 text-ink">
+                  {people.length === 0 && <option value={actor}>{actor}</option>}
+                  {people.map((a) => <option key={a.actor_id} value={a.actor_id}>{a.display_name}</option>)}
+                </select>
+              </label>
+            </div>
+          </header>
+
+          {/* key on actor: switching persona refetches everything as that user */}
+          <main key={actor} className={`mx-auto max-w-[1400px] p-4 ${askOpen ? 'mr-[440px]' : ''}`}>
+            {page === 'b' && buildingId ? <BuildingPage id={buildingId} />
+              : page === 'approvals' ? <Approvals />
+              : page === 'audit' ? <AuditLog />
+              : <Desk />}
+          </main>
+
+          {askOpen && <Ask key={buildingId ?? 'all'} buildingId={buildingId} onClose={() => setAskOpen(false)} />}
+          {cite && <CiteDrawer c={cite} onClose={() => setCite(null)} />}
         </div>
-        <div>
-          <h1>Get started with Cloudflare</h1>
-          <p>
-            Edit <code>src/App.tsx</code> or <code>worker/index.ts</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <ul style={{ display: 'flex', gap: '1rem', listStyle: 'none', padding: 0 }}>
-          <li>
-            <button
-              className="counter"
-              onClick={() => setCount((count) => count + 1)}
-            >
-              Count is {count}
-            </button>
-          </li>
-          <li>
-          <button
-            className="counter"
-            onClick={() => {
-              fetch('/api/')
-                .then((res) => res.json())
-                .then((data) => setName(data.name))
-            }}
-            aria-label='get name'
-          >
-            Name from API is: {name}
-          </button>
-          </li>
-        </ul>
-
-
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-            <li>
-              <a href="https://workers.cloudflare.com/" target="_blank">
-                <img className="button-icon" src={cloudflareLogo} alt="" />
-                Workers Docs
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      </CiteCtx.Provider>
+    </MetaCtx.Provider>
   )
 }
 
-export default App
+function CiteDrawer({ c, onClose }: { c: DocCitation; onClose: () => void }) {
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    addEventListener('keydown', f)
+    return () => removeEventListener('keydown', f)
+  }, [onClose])
+  const src = `${c.url}#page=${c.page}`
+  return (
+    <aside role="dialog" aria-label="Source document" className="fixed inset-y-0 right-0 z-50 flex w-[min(720px,100vw)] flex-col border-l border-line bg-white shadow-2xl">
+      <header className="flex items-center gap-2 border-b border-line px-3 py-2">
+        <span className="font-semibold">{c.doc_id}</span>
+        <span className="text-muted">page {c.page}</span>
+        <a href={src} target="_blank" rel="noreferrer" className="ml-auto text-accent hover:underline">Open PDF</a>
+        <button onClick={onClose} aria-label="Close" className="rounded px-2 text-lg leading-none text-muted hover:text-ink">×</button>
+      </header>
+      <div className="border-b border-line bg-amber-50/50 p-3">
+        <p className="mb-1 text-[11px] font-semibold uppercase text-muted">Exact quote on this page</p>
+        <blockquote className="text-[14px]"><mark>{c.quote}</mark></blockquote>
+      </div>
+      <iframe key={src} src={src} title={`${c.doc_id} page ${c.page}`} className="flex-1" />
+    </aside>
+  )
+}

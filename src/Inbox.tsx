@@ -1,6 +1,6 @@
 import { useContext, useState, type ReactNode } from 'react'
 import { useApi, type ActionRun, type Audit } from './api'
-import { ActorName, Avatar, Card, Load, MetaCtx, RunCard, When } from './ui'
+import { ActorName, Avatar, Card, Load, MetaCtx, RunCard, When, rowId } from './ui'
 
 const filters: [string, string][] = [['proposed', 'Waiting for a decision'], ['applied', 'Applied'], ['rejected', 'Rejected'], ['', 'All']]
 const dot: Record<string, string> = { proposed: 'bg-accent', applied: 'bg-emerald-600', approved: 'bg-emerald-600', rejected: 'bg-slate-400' }
@@ -31,7 +31,7 @@ export function Approvals() {
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-[360px_minmax(0,1fr)]">
               <ul className="divide-y divide-line self-start rounded-md border border-line bg-white">
                 {runs.map((r) => (
-                  <li key={r.run_id}>
+                  <li key={r.run_id} id={rowId('action_run', String(r.run_id))}>
                     <button onClick={() => setPick(r.run_id)} aria-current={r.run_id === sel.run_id}
                       className={`flex w-full items-start gap-2 px-3 py-2 text-left hover:bg-slate-50 ${r.run_id === sel.run_id ? 'bg-blue-50/60' : ''}`}>
                       <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${dot[r.status] ?? 'bg-slate-300'}`} />

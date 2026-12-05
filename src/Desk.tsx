@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api, useApi, type BuildingRow, type Conflict, type Fact, type MsbaCheck, type Provenance } from './api'
-import { Card, Icon, Load, Pill, Prov, V, money, num, useProv } from './ui'
+import { Card, Icon, Load, Pill, Prov, V, money, num, rowId, useProv } from './ui'
 
 const kindLabel: Record<string, string> = {
   doc_vs_table: 'consultant report vs systems table',
@@ -109,7 +109,7 @@ function FactList({ facts }: { facts: Fact[] }) {
         <thead><tr><th>Number</th><th className="text-right">Value</th><th>Source</th><th>Note</th></tr></thead>
         <tbody>
           {facts.map((f) => (
-            <tr key={f.fact_id}>
+            <tr key={f.fact_id} id={rowId('fact', f.fact_id)}>
               <td>{f.label}</td>
               <td className="whitespace-nowrap text-right font-semibold"><V p={f.provenance}>{fmt(f)}</V></td>
               <td className="text-[11px] text-muted">{f.source}</td>

@@ -96,7 +96,7 @@ export function CiteChip({ c }: { c: Citation }) {
       </button>
     )
   return (
-    <button onClick={() => flashRow(c)} title={`Show ${c.table} ${c.pk} on this page`} className="inline-flex items-center gap-1 rounded border border-line bg-white px-1.5 text-[11px] leading-5 text-muted hover:border-accent">
+    <button onClick={() => flashRow(c)} title={`Go to ${c.table} ${c.pk}`} className="inline-flex items-center gap-1 rounded border border-line bg-white px-1.5 text-[11px] leading-5 text-muted hover:border-accent">
       <span className="font-mono">{c.table}.{c.column}</span> = <span className="text-ink">{String(c.value ?? '—')}</span>
       <Prov p={c.provenance} />
     </button>
@@ -106,13 +106,28 @@ export function CiteChip({ c }: { c: Citation }) {
 /** Row ids the building page puts on table rows so a row citation can find them. */
 export const rowId = (table: string, pk: string) => `cite-row:${table}:${pk}`
 
-/** Scroll to the cited row and highlight it briefly; no-op when that row is not on screen. */
+/** Where a row citation lives: the page to open and the anchors to try, most specific first. Pure (ui.test.ts). */
+export function citeTarget(c: Pick<RowCitation, 'table' | 'pk'>): { route: string | null; ids: string[] } {
+  const b = c.pk.match(/BPS-\d+[A-Z]?/)?.[0]
+  const route = c.table === 'fact' ? '#/' : c.table === 'action_run' ? '#/approvals' : b ? `#/b/${b}` : null
+  return { route, ids: [rowId(c.table, c.pk), ...(b ? [rowId(c.table, b), rowId('building', b)] : [])] }
+}
+
+/** Go to the page the cited row is on, open its section, scroll to it and highlight it briefly. */
 export function flashRow(c: RowCitation) {
-  const el = document.getElementById(rowId(c.table, c.pk))
-  if (!el) return
-  el.scrollIntoView({ block: 'center', behavior: 'smooth' })
-  el.classList.add('row-flash')
-  setTimeout(() => el.classList.remove('row-flash'), 1800)
+  const { route, ids } = citeTarget(c)
+  if (route && (location.hash || '#/') !== route) location.hash = route
+  const t0 = Date.now()
+  const tick = () => {
+    // the target page may still be loading after navigation: poll briefly for its anchor
+    const el = ids.map((i) => document.getElementById(i)).find(Boolean)
+    if (!el) { if (Date.now() - t0 < 4000) setTimeout(tick, 100); return }
+    el.closest('details')?.setAttribute('open', '')
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    el.classList.add('row-flash')
+    setTimeout(() => el.classList.remove('row-flash'), 1800)
+  }
+  tick()
 }
 
 export const Cites = ({ cs }: { cs?: Citation[] | null }) =>

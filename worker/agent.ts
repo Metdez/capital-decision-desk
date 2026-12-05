@@ -168,7 +168,7 @@ const TOOLS: Record<string, { description: string; params: Record<string, string
       const id = String(a.building_id), t = a.trade ? `%${String(a.trade)}%` : '%'
       const by = await all(ctx.env, 'SELECT trade, count(*) AS n, sum(status != \'closed\') AS open FROM work_order WHERE building_id = ? AND trade LIKE ? GROUP BY trade ORDER BY n DESC', id, t)
       const recent = await all(ctx.env, 'SELECT wo_id, opened, trade, priority, description, status FROM work_order WHERE building_id = ? AND trade LIKE ? ORDER BY opened DESC LIMIT 15', id, t)
-      return { by_trade: rows(ctx, 'work_order', (r) => `${id}/trade=${r.trade}`, by), recent: rows(ctx, 'work_order', (r) => String(r.wo_id), recent) }
+      return { by_trade: rows(ctx, 'work_order', (r) => `${id}/trade=${r.trade}`, by), recent: rows(ctx, 'work_order', (r) => `${id}/${r.wo_id}`, recent) }
     },
   },
   msba_check: {
@@ -177,9 +177,13 @@ const TOOLS: Record<string, { description: string; params: Record<string, string
     run: async (ctx, a) => {
       const id = String(a.building_id)
       const m = await checkMsba(ctx.env.DB, id)
-      // the rules' source documents (real MSBA regulations/guides) are citable by doc_id
+      // the rules' source documents (real MSBA regulations/guides) are citable by doc_id and open at the cited page
+      const url = new Map((await all(ctx.env, 'SELECT doc_id, url FROM document')).map((d) => [String(d.doc_id), String(d.url ?? '')]))
       for (const p of m.pathways) for (const r of p.rules)
-        if (r.cite?.doc_id && !ctx.seen.has(r.cite.doc_id)) ctx.seen.set(r.cite.doc_id, { type: 'row', table: 'msba_rule', pk: r.cite.doc_id, column: 'cite', value: r.cite.label, provenance: 'PUBLIC' })
+        if (r.cite?.doc_id && !ctx.seen.has(r.cite.doc_id))
+          ctx.seen.set(r.cite.doc_id, url.get(r.cite.doc_id)
+            ? { type: 'doc', evidence_id: r.cite.doc_id, doc_id: r.cite.doc_id, page: r.cite.page ?? 1, quote: r.cite.label, url: url.get(r.cite.doc_id)!, provenance: 'PUBLIC' }
+            : { type: 'row', table: 'msba_rule', pk: r.cite.doc_id, column: 'cite', value: r.cite.label, provenance: 'PUBLIC' })
       return { ...m, pathways: rows(ctx, 'msba_check', (r) => `${id}/${r.program}`, m.pathways as unknown as Row[]) }
     },
   },

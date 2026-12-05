@@ -37,7 +37,7 @@ function Header({ d }: { d: BuildingDetail }) {
   return (
     <div>
       <a href="#/" className="text-[12px] text-muted hover:text-ink">← Desk</a>
-      <div className="flex flex-wrap items-baseline gap-x-3">
+      <div id={rowId('building', b.building_id!)} className="flex flex-wrap items-baseline gap-x-3">
         <h1 className="text-[22px] font-semibold tracking-tight">{b.name ?? b.building_id}</h1>
         <span className="font-mono text-[12px] text-muted">{b.building_id}</span>
         <span className="text-muted">{[b.address, b.neighborhood, b.typology].filter(Boolean).join(' · ')}</span>
@@ -173,11 +173,11 @@ function Msba({ d }: { d: BuildingDetail }) {
   const open = useContext(CiteCtx)
   const m = d.msba
   return (
-    <Card title="MSBA funding pathway" right={<span className="text-[11px] text-muted">Rules as code, each with its citation</span>}>
+    <Card id={rowId('msba_check', d.building.building_id!)} title="MSBA funding pathway" right={<span className="text-[11px] text-muted">Rules as code, each with its citation</span>}>
       {!m?.pathways?.length ? <p className="text-muted">No MSBA check available yet.</p> : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           {m.pathways.map((p) => (
-            <div key={p.program} className="rounded border border-line p-2">
+            <div key={p.program} id={rowId('msba_check', `${d.building.building_id}/${p.program}`)} className="rounded border border-line p-2">
               <div className="mb-1 flex items-center justify-between"><span className="font-semibold">{p.program}</span><Pill s={p.verdict} /></div>
               <ul className="space-y-1.5">
                 {p.rules.map((r, i) => (
@@ -243,7 +243,7 @@ function Findings({ d }: { d: BuildingDetail }) {
       {d.findings.length === 0 ? <p className="text-muted">No extracted findings yet.</p> : (
         <ul className="divide-y divide-line">
           {d.findings.map((f) => (
-            <li key={f.finding_id} className="flex flex-wrap items-center gap-2 py-1.5">
+            <li key={f.finding_id} id={rowId('finding', f.finding_id)} className="flex flex-wrap items-center gap-2 py-1.5">
               <span className="w-40 shrink-0 font-medium">{f.system ?? f.kind.replace('minutes_', 'minutes: ')}</span>
               {f.condition != null && <Cond c={f.condition} />}
               {f.install_year != null && <span className="text-muted">installed {f.install_year}</span>}
@@ -372,7 +372,7 @@ function WorkOrders({ d }: { d: BuildingDetail }) {
         <details className="mt-2">
           <summary className="cursor-pointer text-accent">Recent ({w.recent.length})</summary>
           <table className="dense mt-1"><tbody>
-            {w.recent.map((r) => <tr key={r.wo_id}><td className="whitespace-nowrap">{r.opened?.slice(0, 10)}</td><td>{r.trade}</td><td>{r.description}</td><td>{r.status}</td></tr>)}
+            {w.recent.map((r) => <tr key={r.wo_id} id={rowId('work_order', `${d.building.building_id}/${r.wo_id}`)}><td className="whitespace-nowrap">{r.opened?.slice(0, 10)}</td><td>{r.trade}</td><td>{r.description}</td><td>{r.status}</td></tr>)}
           </tbody></table>
         </details>
       )}

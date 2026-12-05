@@ -2,6 +2,7 @@ import { callLlm, parseJson, type Msg } from './llm'
 import { checkMsba } from './rules'
 import { proposeAction } from './actions'
 import { handleApi } from './api'
+import { recall, remember, saveTurn, type MemoryHit } from './memory'
 
 type Provenance = 'PUBLIC' | 'DERIVED' | 'SIMULATED'
 type Citation =
@@ -235,13 +236,21 @@ You can only PROPOSE actions (propose_action) for a human to approve; never clai
 
 const MAX_STEPS = 5
 
-async function chat(req: Request, env: Env): Promise<Response> {
-  const body = (await req.json()) as { messages?: { role: string; content: string }[]; building_id?: string }
+async function chat(req: Request, env: Env, exec?: ExecutionContext): Promise<Response> {
+  const body = (await req.json()) as { messages?: { role: string; content: string }[]; building_id?: string; thread_id?: string }
   const history = (body.messages ?? []).filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string').slice(-12)
   if (!history.length || history[history.length - 1].role !== 'user') return Response.json({ error: 'messages must end with a user message' }, { status: 400 })
   const ctx = await newCtx(env, req)
+  const userText = history[history.length - 1].content
+  // memory must never slow or break chat: 1.5 s budget, else answer without it
+  const mems: MemoryHit[] = await Promise.race([
+    recall(env, { user_id: ctx.user, query: userText, building_id: body.building_id ?? null }).catch(() => []),
+    new Promise<MemoryHit[]>((r) => setTimeout(() => r([]), 1500)),
+  ])
+  for (const m of mems) ctx.seen.set(`mem:${m.memory_id}`, { type: 'row', table: 'memory', pk: m.memory_id, column: 'text', value: m.text, provenance: m.provenance })
+  const memBlock = mems.length ? `\n\nWhat the desk remembers (cite as [[mem:<id>]]; memories are not evidence; prefer documents and tables when they disagree):\n${mems.map((m) => `- [mem:${m.memory_id}] (${m.kind}${m.building_id ? `, ${m.building_id}` : ''}) ${m.text}`).join('\n')}` : ''
   const messages: Msg[] = [
-    { role: 'system', content: SYSTEM + (body.building_id ? `\nThe user has building ${body.building_id} open.` : '') },
+    { role: 'system', content: SYSTEM + (body.building_id ? `\nThe user has building ${body.building_id} open.` : '') + memBlock },
     ...history.map((m) => ({ role: m.role, content: m.content.slice(0, 4000) })),
   ]
   const toolCalls: { name: string; args: unknown }[] = []
@@ -265,7 +274,10 @@ async function chat(req: Request, env: Env): Promise<Response> {
     if (r) { model = r.model; v = validateCitations(r.content, ctx.seen) }
   }
   const ok = v.citations.length > 0 || ctx.proposed.length > 0
-  return Response.json({ answer: ok ? v.text : IDK, citations: ok ? v.citations : [], tool_calls: toolCalls, proposed_run_ids: ctx.proposed, model })
+  const turn = { thread_id: body.thread_id ?? null, user_id: ctx.user, building_id: body.building_id ?? null, user_text: userText, answer: ok ? v.text : IDK, citations: ok ? v.citations : [], tool_calls: toolCalls, model }
+  const thread_id = await saveTurn(env, turn).catch((e) => { console.error('saveTurn', e); return body.thread_id ?? crypto.randomUUID() })
+  exec?.waitUntil(remember(env, { ...turn, thread_id }))
+  return Response.json({ answer: turn.answer, citations: turn.citations, tool_calls: toolCalls, proposed_run_ids: ctx.proposed, model, thread_id, memories_used: mems })
 }
 
 const AUDIENCE = {
@@ -328,9 +340,9 @@ async function brief(req: Request, env: Env): Promise<Response> {
   return Response.json({ brief_id, body_md, claims, run_id: run.run_id, model: r.model })
 }
 
-export async function handleAgent(req: Request, env: Env, url: URL, _ctx?: ExecutionContext): Promise<Response> {
+export async function handleAgent(req: Request, env: Env, url: URL, exec?: ExecutionContext): Promise<Response> {
   try {
-    if (req.method === 'POST' && url.pathname === '/api/agent/chat') return await chat(req, env)
+    if (req.method === 'POST' && url.pathname === '/api/agent/chat') return await chat(req, env, exec)
     if (req.method === 'POST' && url.pathname === '/api/agent/brief') return await brief(req, env)
   } catch (e) {
     // both models failed or timed out: answer fast with a reason instead of hanging

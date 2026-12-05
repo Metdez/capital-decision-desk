@@ -94,7 +94,8 @@ export function AuditLog() {
           for (const c of a.ai_calls) ev.push({ at: c.at, key: `a${c.call_id}`, who: null, model: c.model, body: (
             <>
               The desk called the model to {did(c.purpose)}
-              {c.input_tokens != null && <span className="text-muted"> · {c.input_tokens.toLocaleString()} tokens in, {(c.output_tokens ?? 0).toLocaleString()} out</span>}
+              {c.input_tokens != null && <span className="text-muted"> · {c.input_tokens.toLocaleString()} tokens in</span>}
+              {c.output_tokens != null && <span className="text-muted">, {c.output_tokens.toLocaleString()} out</span>}
               {c.latency_ms != null && <span className="text-muted"> · {(c.latency_ms / 1000).toFixed(1)} s</span>}
               {c.ok === 0 && <span className="font-medium text-red-700"> · the call failed</span>}.
             </>

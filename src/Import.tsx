@@ -49,7 +49,6 @@ function ImportHome() {
   const n = (...s: string[]) => jobs.filter((j) => s.includes(j.status)).length
   const tiles: [number, string, string][] = [
     [n('extracting'), 'Processing', dot.extracting],
-    [n('done', 'proposed'), 'Needs review', dot.done],
     [n('applied'), 'Imported', dot.applied],
   ]
   const [file, setFile] = useState<File | null>(null)

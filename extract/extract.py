@@ -2,6 +2,7 @@
 
 Run from build/:  set -a; source ../.env; set +a; python3 extract/extract.py
 Raw model responses are cached in extract/out/<doc_id>.json, so reruns cost nothing.
+--cached-only: no API calls; docs without a cached response contribute no items (local dry run).
 """
 import csv, datetime, glob, hashlib, json, os, re, sys, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -14,6 +15,7 @@ OUT = os.path.join(BUILD, 'extract', 'out')
 # in-repo copy so CI / cloud agents can run without the parent folder
 SCHOOLS = os.path.join(BUILD, 'inputs', 'schools')
 MODEL = 'xai/grok-4.7'
+CACHED_ONLY = '--cached-only' in sys.argv
 
 SYSTEMS = ['Roof', 'Exterior walls & masonry', 'Windows & exterior doors', 'Boiler / heating plant',
            'Heating distribution (piping, radiators)', 'Ventilation / air handling', 'Cooling',
@@ -130,6 +132,8 @@ def extract(doc_id, pages, prompt, schema, checks):
     user = '\n\n'.join('=== PAGE %d ===\n%s' % (i + 1, t) for i, t in enumerate(pages))
     messages = [{'role': 'system', 'content': prompt}, {'role': 'user', 'content': user}]
     if 'first' not in cache:
+        if CACHED_ONLY:
+            return [], 0
         cache['first'] = chat(messages, schema)
         json.dump(cache, open(cache_path, 'w'), indent=1)
     items = content(cache['first'])
@@ -139,6 +143,8 @@ def extract(doc_id, pages, prompt, schema, checks):
         (bad.append((it, err)) if err else good.append(it))
     if not bad:
         return good, 0
+    if 'retry' not in cache and CACHED_ONLY:
+        return good, len(bad)
     if 'retry' not in cache:
         fix = 'These items failed validation:\n' + '\n'.join('- %s: %s' % (json.dumps(it)[:300], err) for it, err in bad)
         fix += '\nReturn corrected versions of ONLY these items. Copy each quote exactly from the page text.'

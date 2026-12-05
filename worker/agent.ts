@@ -142,6 +142,9 @@ const TOOLS: Record<string, { description: string; params: Record<string, string
     run: async (ctx, a) => {
       const id = String(a.building_id)
       const m = await checkMsba(ctx.env.DB, id)
+      // the rules' source documents (real MSBA regulations/guides) are citable by doc_id
+      for (const p of m.pathways) for (const r of p.rules)
+        if (r.cite?.doc_id && !ctx.seen.has(r.cite.doc_id)) ctx.seen.set(r.cite.doc_id, { type: 'row', table: 'msba_rule', pk: r.cite.doc_id, column: 'cite', value: r.cite.label, provenance: 'PUBLIC' })
       return { ...m, pathways: rows(ctx, 'msba_check', (r) => `${id}/${r.program}`, m.pathways as unknown as Row[]) }
     },
   },

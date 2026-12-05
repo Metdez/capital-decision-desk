@@ -114,24 +114,40 @@ function consolidationRule(status: string | null, utilTxt: string): MsbaRule {
 }
 
 export async function checkMsba(db: D1Database, buildingId: string): Promise<MsbaCheck> {
+  return (await checkMsbaAll(db, buildingId))[0]
+}
+
+/** One D1 batch for every building (or one), so the desk can show all 141 verdicts in a single request. */
+export async function checkMsbaAll(db: D1Database, buildingId?: string): Promise<MsbaCheck[]> {
+  const w = buildingId ? 'AND building_id = ?1' : ''
+  const q = (sql: string) => buildingId ? db.prepare(sql).bind(buildingId) : db.prepare(sql)
   const [b, systems, conflicts, requests, capital] = await db.batch([
-    db.prepare('SELECT enrollment_sy2026, design_capacity_sim, building_status_sim FROM building WHERE building_id = ?').bind(buildingId),
-    db.prepare('SELECT system, install_year, condition, replacement_cost_usd FROM building_system WHERE building_id = ?').bind(buildingId),
-    db.prepare('SELECT system, field, doc_value, table_value FROM conflict_v WHERE building_id = ?').bind(buildingId),
-    db.prepare("SELECT COALESCE(f.summary, '') || ' ' || COALESCE(e.quote, '') AS summary FROM finding f LEFT JOIN evidence e ON e.evidence_id = f.evidence_id WHERE f.building_id = ? AND f.kind = 'minutes_request'").bind(buildingId),
-    db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(total_budget_usd), 0) AS usd FROM capital_project WHERE building_id = ? AND fiscal_year = 2027').bind(buildingId),
+    q(`SELECT building_id, enrollment_sy2026, design_capacity_sim, building_status_sim FROM building WHERE 1=1 ${w} ORDER BY building_id`),
+    q(`SELECT building_id, system, install_year, condition, replacement_cost_usd FROM building_system WHERE 1=1 ${w} ORDER BY system`),
+    q(`SELECT building_id, system, field, doc_value, table_value FROM conflict_v WHERE 1=1 ${w}`),
+    q(`SELECT f.building_id, COALESCE(f.summary, '') || ' ' || COALESCE(e.quote, '') AS summary FROM finding f LEFT JOIN evidence e ON e.evidence_id = f.evidence_id WHERE f.kind = 'minutes_request' ${w.replace('building_id', 'f.building_id')}`),
+    q(`SELECT building_id, COUNT(*) AS n, COALESCE(SUM(total_budget_usd), 0) AS usd FROM capital_project WHERE fiscal_year = 2027 ${w} GROUP BY building_id`),
   ])
-  const row = (b.results[0] ?? {}) as Record<string, number | string | null>
-  const cap = capital.results[0] as { n: number; usd: number }
-  return evaluateMsba({
-    building_id: buildingId,
-    enrollment: (row.enrollment_sy2026 as number) ?? null,
-    design_capacity_sim: (row.design_capacity_sim as number) ?? null,
-    building_status_sim: (row.building_status_sim as string) ?? null,
-    systems: systems.results as unknown as MsbaInput['systems'],
-    conflicts: conflicts.results as unknown as MsbaInput['conflicts'],
-    requests: (requests.results as { summary: string }[]).map(r => r.summary),
-    capital_fy27_usd: cap.usd,
-    capital_fy27_projects: cap.n,
+  type R = Record<string, unknown>
+  const by = (rows: unknown[]) => {
+    const m = new Map<string, R[]>()
+    for (const r of rows as R[]) m.set(r.building_id as string, [...(m.get(r.building_id as string) ?? []), r])
+    return m
+  }
+  const sys = by(systems.results), con = by(conflicts.results), req = by(requests.results), cap = by(capital.results)
+  return (b.results as R[]).map(row => {
+    const id = row.building_id as string
+    const c = (cap.get(id)?.[0] ?? { n: 0, usd: 0 }) as { n: number; usd: number }
+    return evaluateMsba({
+      building_id: id,
+      enrollment: (row.enrollment_sy2026 as number) ?? null,
+      design_capacity_sim: (row.design_capacity_sim as number) ?? null,
+      building_status_sim: (row.building_status_sim as string) ?? null,
+      systems: (sys.get(id) ?? []) as unknown as MsbaInput['systems'],
+      conflicts: (con.get(id) ?? []) as unknown as MsbaInput['conflicts'],
+      requests: (req.get(id) ?? []).map(r => r.summary as string),
+      capital_fy27_usd: c.usd,
+      capital_fy27_projects: c.n,
+    })
   })
 }

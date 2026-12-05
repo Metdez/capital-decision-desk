@@ -1,5 +1,5 @@
 // Package C: read API + action endpoints. Hand router, no deps.
-import { checkMsba, isArpBoilerRequest } from './rules'
+import { checkMsba, checkMsbaAll, isArpBoilerRequest } from './rules'
 import { decideAction, getRun, HttpError, proposeAction, toRun, type ActionRun, type ProposeInput } from './actions'
 import { rememberDecision } from './memory'
 
@@ -166,7 +166,7 @@ export async function handleApi(req: Request, env: Env, url: URL): Promise<Respo
       case 'GET facts':
         return json(await all(db, 'SELECT * FROM fact ORDER BY fact_id'))
       case 'GET msba':
-        if (!parts[1]) break
+        if (!parts[1]) return json(await checkMsbaAll(db))
         if (!(await db.prepare('SELECT 1 FROM building WHERE building_id = ?').bind(parts[1]).first())) throw new HttpError(404, `building ${parts[1]} not found`)
         return json(await checkMsba(db, parts[1]))
       case 'GET actions': {

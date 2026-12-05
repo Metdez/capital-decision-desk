@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { api, useApi, type BuildingRow, type Conflict, type Fact, type MsbaCheck, type Provenance } from './api'
+import { useMemo, useState, type ReactNode } from 'react'
+import { useApi, type BuildingRow, type Conflict, type Fact, type MsbaCheck, type Provenance } from './api'
 import { Card, Icon, Load, Pill, Prov, money, num, rowId, useProv } from './ui'
 
 const kindLabel: Record<string, string> = {
@@ -8,28 +8,17 @@ const kindLabel: Record<string, string> = {
   request_vs_rules: 'committee request vs MSBA rules',
 }
 
-/** MSBA checks for a handful of buildings (one request each); missing ones stay missing. */
-function useMsba(ids: string[]) {
-  const key = ids.join(',')
-  const [m, setM] = useState<Record<string, MsbaCheck>>({})
-  useEffect(() => {
-    let live = true
-    Promise.allSettled(key.split(',').filter(Boolean).map((id) => api<MsbaCheck>(`/api/msba/${id}`))).then((rs) => {
-      if (live) setM(Object.fromEntries(rs.flatMap((r) => (r.status === 'fulfilled' ? [[r.value.building_id, r.value]] : []))))
-    })
-    return () => { live = false }
-  }, [key])
-  return m
+/** MSBA checks for every building in one request; if it fails the column says "not checked". */
+function useMsba() {
+  const all = useApi<MsbaCheck[]>('/api/msba')
+  return useMemo(() => Object.fromEntries((all.data ?? []).map((m) => [m.building_id, m])), [all.data])
 }
 
 export default function Desk() {
   const b = useApi<BuildingRow[]>('/api/buildings')
   const c = useApi<Conflict[]>('/api/conflicts')
   const f = useApi<Fact[]>('/api/facts')
-  const rows = b.data ?? []
-  // MSBA is checked for the featured buildings and any building whose sources disagree (one call each, not 141)
-  const checkIds = rows.filter((r) => r.featured || (r.conflict_count ?? 0) > 0).map((r) => r.building_id)
-  const msba = useMsba(checkIds)
+  const msba = useMsba()
   return (
     <div className="space-y-4">
       <Load q={b}>{(rows) => <Headline rows={rows} conflicts={c.data} />}</Load>
